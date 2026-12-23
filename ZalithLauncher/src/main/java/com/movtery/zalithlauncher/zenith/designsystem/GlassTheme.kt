@@ -353,6 +353,16 @@ fun GlassPreset.toColorScheme(): ColorScheme {
             onSurfaceVariant = text.copy(alpha = 0.70f),
             outline = outline,
             outlineVariant = outline.copy(alpha = 0.25f),
+            surfaceDim = background,
+            surfaceBright = lerp(background, text, 0.16f),
+            surfaceContainerLowest = background,
+            surfaceContainerLow = surface,
+            surfaceContainer = lerp(background, primary, 0.10f),
+            surfaceContainerHigh = lerp(background, primary, 0.16f),
+            surfaceContainerHighest = lerp(background, primary, 0.22f),
+            inverseSurface = text,
+            inverseOnSurface = background,
+            inversePrimary = primary,
             scrim = Color.Black.copy(alpha = 0.45f)
         )
     } else {
@@ -375,6 +385,16 @@ fun GlassPreset.toColorScheme(): ColorScheme {
             onSurfaceVariant = text.copy(alpha = 0.70f),
             outline = outline,
             outlineVariant = outline.copy(alpha = 0.25f),
+            surfaceDim = background,
+            surfaceBright = lerp(background, text, 0.18f),
+            surfaceContainerLowest = background,
+            surfaceContainerLow = surface,
+            surfaceContainer = lerp(background, primary, 0.12f),
+            surfaceContainerHigh = lerp(background, primary, 0.18f),
+            surfaceContainerHighest = lerp(background, primary, 0.25f),
+            inverseSurface = text,
+            inverseOnSurface = background,
+            inversePrimary = primary,
             scrim = Color.Black.copy(alpha = 0.55f)
         )
     }
