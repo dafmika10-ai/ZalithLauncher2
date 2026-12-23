@@ -29,7 +29,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_zenith_aether"
-        android:label="${launcher_name}"
+        android:label="ZENITH AETHER"
         android:roundIcon="@mipmap/ic_zenith_aether_round"
         android:theme="@style/AppTheme.ZalithLauncher"
         android:appCategory="game"
@@ -79,9 +79,9 @@
             android:name="com.movtery.zalithlauncher.zenith.UpstreamLauncher"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="${launcher_name}"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/ic_zenith_aether"
+            android:label="ZENITH AETHER"
+            android:roundIcon="@mipmap/ic_zenith_aether_round"
             android:targetActivity=".ui.activities.SplashActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
