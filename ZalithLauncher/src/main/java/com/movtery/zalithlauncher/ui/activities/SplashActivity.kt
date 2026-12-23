@@ -54,6 +54,7 @@ import com.movtery.zalithlauncher.ui.theme.onBackgroundColor
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.zenith.shell.ZenithActivity
 import com.movtery.zalithlauncher.viewmodel.SplashBackStackViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -356,7 +357,12 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun swapToMain() {
-        val forward = Intent(this, MainActivity::class.java).apply {
+        // ZENITH AETHER adalah pengalaman utama setelah splash.
+        // Impor modpack/controls TIDAK lewat sini: handleImportIntent
+        // tetap meneruskan ke MainActivity upstream persis seperti
+        // semula, dan UI upstream penuh bisa dibuka dari Settings
+        // ZENITH.
+        val forward = Intent(this, ZenithActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         startActivity(forward)
