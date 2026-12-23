@@ -18,3 +18,37 @@ buildscript {
         classpath(libs.buildkeys)
     }
 }
+
+// DIAGNOSTIK SEMENTARA ZENITH AETHER: log rinci Actions tidak bisa
+// dibaca tanpa sign-in, jadi error compiler diteruskan sebagai
+// annotation GitHub (::error::) yang terlihat publik. Hapus blok
+// ini setelah build hijau.
+val zenithDiagSeen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+fun zenithDiagEmit(raw: String) {
+    raw.lines().forEach { line ->
+        val t = line.trim()
+        if ((t.startsWith("e:") || t.contains("error:") ||
+                t.contains("FAILURE:") || t.contains("What went wrong")) &&
+            zenithDiagSeen.add(t)
+        ) {
+            val safe = t.replace("%", "%25").replace("\r", " ")
+                .take(900)
+            println("::error::$safe")
+        }
+    }
+}
+logging.addStandardOutputListener { msg -> zenithDiagEmit(msg.toString()) }
+logging.addStandardErrorListener { msg -> zenithDiagEmit(msg.toString()) }
+gradle.buildFinished {
+    failure?.let { f ->
+        var cur: Throwable? = f
+        var depth = 0
+        while (cur != null && depth < 6) {
+            val m = (cur.message ?: cur.javaClass.name)
+                .replace("%", "%25").replace("\n", " | ").take(900)
+            println("::error::ZENITH-DIAG failure[$depth]: $m")
+            cur = cur.cause
+            depth++
+        }
+    }
+}
