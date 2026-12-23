@@ -95,7 +95,7 @@ fun Modifier.glassBlur(): Modifier = glassBlur(LocalGlassTokens.current.blurRadi
 @Composable
 fun Modifier.glassSurface(
     tokens: GlassTokens,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     strong: Boolean = false,
     alphaScale: Float = 1f
 ): Modifier {
@@ -145,7 +145,7 @@ fun Modifier.glassSurface(
 /** [glassSurface] dengan token aktif. */
 @Composable
 fun Modifier.glassSurface(
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     strong: Boolean = false
 ): Modifier = glassSurface(LocalGlassTokens.current, shape, strong)
 
@@ -156,7 +156,7 @@ fun Modifier.glassSurface(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     contentPadding: PaddingValues = PaddingValues(16.dp),
     strong: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -180,7 +180,7 @@ fun GlassCard(
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(28.dp),
     contentPadding: PaddingValues = PaddingValues(20.dp),
     content: @Composable BoxScope.() -> Unit
 ) {

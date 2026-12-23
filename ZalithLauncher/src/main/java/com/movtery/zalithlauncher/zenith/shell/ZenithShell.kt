@@ -54,7 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -197,10 +197,6 @@ fun ZenithShell(
                         onOpenVersionSettings = onOpenVersionSettings,
                         onSelectPage = onSelectPage,
                         onOpenUpstreamFull = onOpenUpstreamFull,
-                    onOpenSettingsPage = onOpenSettingsPage,
-                    onOpenFileManager = onOpenFileManager,
-                    onOpenSkin = onOpenSkin,
-                    onOpenMultiplayer = onOpenMultiplayer,
                         onOpenSettingsPage = onOpenSettingsPage,
                         onOpenFileManager = onOpenFileManager,
                         onOpenSkin = onOpenSkin,
@@ -699,8 +695,8 @@ private fun AnimeSkyCanvas(phase: Float) {
             val y = h * progress
             val petal = Path().apply {
                 moveTo(x, y)
-                quadraticBezierTo(x + 10f, y - 6f, x + 16f, y + 4f)
-                quadraticBezierTo(x + 8f, y + 10f, x, y)
+                quadraticTo(x + 10f, y - 6f, x + 16f, y + 4f)
+                quadraticTo(x + 8f, y + 10f, x, y)
                 close()
             }
             drawPath(
@@ -713,9 +709,9 @@ private fun AnimeSkyCanvas(phase: Float) {
         val hill = Path().apply {
             moveTo(0f, h)
             lineTo(0f, h * 0.88f)
-            quadraticBezierTo(w * 0.22f, h * 0.78f, w * 0.45f, h * 0.88f)
-            quadraticBezierTo(w * 0.68f, h * 0.97f, w * 0.85f, h * 0.86f)
-            quadraticBezierTo(w * 0.95f, h * 0.80f, w, h * 0.84f)
+            quadraticTo(w * 0.22f, h * 0.78f, w * 0.45f, h * 0.88f)
+            quadraticTo(w * 0.68f, h * 0.97f, w * 0.85f, h * 0.86f)
+            quadraticTo(w * 0.95f, h * 0.80f, w, h * 0.84f)
             lineTo(w, h)
             close()
         }
@@ -725,7 +721,7 @@ private fun AnimeSkyCanvas(phase: Float) {
         val roofY = h * 0.86f
         val roof = Path().apply {
             moveTo(roofX - 70f, roofY)
-            quadraticBezierTo(roofX, roofY - 34f, roofX + 70f, roofY)
+            quadraticTo(roofX, roofY - 34f, roofX + 70f, roofY)
             lineTo(roofX + 46f, roofY + 10f)
             lineTo(roofX - 46f, roofY + 10f)
             close()
