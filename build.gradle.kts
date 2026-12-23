@@ -24,10 +24,14 @@ buildscript {
 // annotation GitHub (::error::) yang terlihat publik. Hapus blok
 // ini setelah build hijau.
 val zenithDiagSeen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+val zenithDiagGuard = ThreadLocal.withInitial { false }
 fun zenithDiagEmit(raw: String) {
+    if (zenithDiagGuard.get()) return
+    zenithDiagGuard.set(true)
+    try {
     raw.lines().forEach { line ->
         val t = line.trim()
-        if ((t.startsWith("e:") || t.contains("error:") ||
+        if (!t.startsWith("::error::") && (t.startsWith("e:") || t.contains("error:") ||
                 t.contains("FAILURE:") || t.contains("What went wrong") || t.contains(".kt:") || t.contains("zenith")) &&
             zenithDiagSeen.add(t)
         ) {
@@ -36,6 +40,7 @@ fun zenithDiagEmit(raw: String) {
             println("::error::$safe")
         }
     }
+    } finally { zenithDiagGuard.set(false) }
 }
 logging.addStandardOutputListener { msg -> zenithDiagEmit(msg.toString()) }
 logging.addStandardErrorListener { msg -> zenithDiagEmit(msg.toString()) }
