@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -947,12 +949,129 @@ private fun HomeWidget(
             onSelectPage = onSelectPage,
             onOpenDiscover = onOpenDiscover
         )
+        "photo1" -> PhotoWidget(slot = 1)
+        "photo2" -> PhotoWidget(slot = 2)
         "play" -> PlayWidget(onPlay = onPlay)
         else -> ActionsWidget(
             onSelectPage = onSelectPage,
             onOpenDiscover = onOpenDiscover,
             onOpenSettings = onOpenSettings
         )
+    }
+}
+
+/**
+ * Widget foto pribadi di Beranda: pilih dari galeri, tampil dalam
+ * kartu kaca, posisi crop bisa digeser (tengah/atas/bawah), ganti
+ * atau hapus. File hanya disimpan lokal di aplikasi, tidak diupload.
+ */
+@Composable
+private fun PhotoWidget(slot: Int) {
+    val tokens = LocalGlassTokens.current
+    val context = LocalContext.current
+    val nameSetting = if (slot == 1) ZenithSettings.photo1Name else ZenithSettings.photo2Name
+    val alignSetting = if (slot == 1) ZenithSettings.photo1Align else ZenithSettings.photo2Align
+    val photoName = nameSetting.state
+    val align = alignSetting.state
+    var refresh by remember { mutableStateOf(0) }
+    val bitmap = remember(photoName, refresh) {
+        ZenithPersonalization.fileIn(context, photoName)?.let {
+            ZenithPersonalization.loadBitmap(it, maxDim = 1024)
+        }
+    }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val saved = ZenithPersonalization.importPhoto(context, uri, slot)
+            if (saved != null) {
+                nameSetting.save(saved)
+                refresh++
+            }
+        }
+    }
+    val alignment = when (align) {
+        "top" -> Alignment.TopCenter
+        "bottom" -> Alignment.BottomCenter
+        else -> Alignment.Center
+    }
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Foto saya $slot",
+                    color = tokens.textPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Lokal saja",
+                    color = tokens.textSecondary,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(tokens.accent.copy(alpha = 0.14f))
+                    .clickable { picker.launch("image/*") },
+                contentAlignment = Alignment.Center
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Foto widget $slot",
+                        contentScale = ContentScale.Crop,
+                        alignment = alignment,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = "＋\nPilih foto dari galeri",
+                        color = tokens.textSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            if (bitmap != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(
+                        text = "Posisi: " + when (align) {
+                            "top" -> "Atas"; "bottom" -> "Bawah"; else -> "Tengah"
+                        },
+                        onClick = {
+                            alignSetting.save(
+                                when (align) {
+                                    "center" -> "top"
+                                    "top" -> "bottom"
+                                    else -> "center"
+                                }
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SecondaryButton(
+                        text = "Ganti",
+                        onClick = { picker.launch("image/*") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SecondaryButton(
+                        text = "Hapus",
+                        onClick = {
+                            ZenithPersonalization.deletePhoto(context, slot)
+                            nameSetting.save("")
+                            refresh++
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     }
 }
 
