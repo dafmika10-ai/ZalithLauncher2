@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
@@ -92,6 +93,7 @@ fun Modifier.glassBlur(): Modifier = glassBlur(LocalGlassTokens.current.blurRadi
  * border + highlight tepi atas (fallback perangkat lemah, tetap
  * terbaca). [alphaScale] mengatur transparansi tambahan (navigasi).
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.glassSurface(
     tokens: GlassTokens,
@@ -143,6 +145,7 @@ fun Modifier.glassSurface(
 }
 
 /** [glassSurface] dengan token aktif. */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.glassSurface(
     shape: RoundedCornerShape = RoundedCornerShape(24.dp),

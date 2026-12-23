@@ -80,6 +80,7 @@ import com.movtery.zalithlauncher.zenith.designsystem.GlassQuality
 import com.movtery.zalithlauncher.zenith.designsystem.GlassSwitch
 import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassHazeState
 import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassTokens
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
 import com.movtery.zalithlauncher.zenith.designsystem.glassBlur
 import com.movtery.zalithlauncher.zenith.designsystem.glassSurface
@@ -538,6 +539,7 @@ private fun StatusChip(text: String) {
  * atau wallpaper gambar impor pengguna bila ada. Animasi berhenti
  * saat lifecycle tidak RESUMED atau dimatikan di Sesuaikan.
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun DecorativeBackground() {
     val tokens = LocalGlassTokens.current

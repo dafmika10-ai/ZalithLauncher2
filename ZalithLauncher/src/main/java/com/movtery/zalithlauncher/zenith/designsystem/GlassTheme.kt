@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Modifier
@@ -387,6 +388,7 @@ fun GlassPreset.toColorScheme(): ColorScheme {
  * sebaiknya digambar oleh pemanggil di dalam [content], di belakang
  * komponen kaca; provider ini hanya mengisi warna background dasar.
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun GlassThemeProvider(
     preset: GlassPreset = GlassPresets.default,
