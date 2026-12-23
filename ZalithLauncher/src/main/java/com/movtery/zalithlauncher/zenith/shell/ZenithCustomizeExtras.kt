@@ -231,6 +231,120 @@ fun ZenithCustomizeExtras() {
         onCheckedChange = { ZenithSettings.animatedBackground.save(it) }
     )
 
+    // ------------------------------------------------------ tema JSON
+    Spacer(modifier = Modifier.height(20.dp))
+    SectionHeader("Tema JSON")
+    val customJson = ZenithSettings.customThemeJson.state
+    val themeExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val preset = ZenithPersonalization.presetFromJson(customJson)
+                    ?: GlassPresets.byName(ZenithSettings.themePreset.state)
+                val json = ZenithPersonalization.presetToJson(preset)
+                val ok: Boolean = withContext(Dispatchers.IO) {
+                    try {
+                        val out = context.contentResolver.openOutputStream(uri)
+                        if (out == null) {
+                            false
+                        } else {
+                            out.use { stream ->
+                                stream.write(json.toByteArray(Charsets.UTF_8))
+                            }
+                            true
+                        }
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                toast(if (ok) "Tema diekspor" else "Gagal mengekspor tema")
+            }
+        }
+    }
+    val themeImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text: String? = withContext(Dispatchers.IO) {
+                    try {
+                        val input = context.contentResolver.openInputStream(uri)
+                        if (input == null) {
+                            null
+                        } else {
+                            input.use { stream ->
+                                val bytes = stream.readBytes()
+                                if (bytes.size >
+                                    ZenithPersonalization.MAX_THEME_JSON_BYTES
+                                ) {
+                                    null
+                                } else {
+                                    String(bytes, Charsets.UTF_8)
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                val preset = if (text == null) {
+                    null
+                } else {
+                    ZenithPersonalization.presetFromJson(text)
+                }
+                if (preset != null) {
+                    ZenithSettings.customThemeJson.save(
+                        ZenithPersonalization.presetToJson(preset)
+                    )
+                    toast("Tema kustom diterapkan: ${preset.name}")
+                } else {
+                    toast("File tema JSON tidak valid")
+                }
+            }
+        }
+    }
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = if (customJson.isBlank()) {
+                "Belum ada tema kustom; preset bawaan yang aktif."
+            } else {
+                val name = ZenithPersonalization.presetFromJson(customJson)
+                    ?.name ?: "Tema Kustom"
+                "Tema kustom aktif: $name"
+            },
+            color = tokens.textPrimary,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Ekspor tema aktif sebagai JSON untuk dibagikan, atau " +
+                "impor JSON tema. Warna wajib valid; alpha dan blur " +
+                "dibatasi ke rentang aman. Memilih preset bawaan di atas " +
+                "menghapus tema kustom.",
+            color = tokens.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton(
+                text = "Ekspor tema",
+                onClick = { themeExporter.launch("zenith-aether-theme.json") },
+                modifier = Modifier.weight(1f)
+            )
+            GlassButton(
+                text = "Impor tema",
+                onClick = {
+                    themeImporter.launch(
+                        arrayOf("application/json", "text/plain")
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+
     // ---------------------------------------------------- widget Home
     Spacer(modifier = Modifier.height(20.dp))
     SectionHeader("Widget Beranda")
