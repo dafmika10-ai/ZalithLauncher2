@@ -1,3 +1,35 @@
+# ZENITH AETHER — Zenith Launcher
+
+**ZENITH AETHER** adalah **Zenith Launcher**, launcher **Minecraft: Java Edition untuk Android** dengan desain **Liquid Glass**: dashboard kaca ungu/lavender, latar anime bergerak, tema yang dapat diubah, dan wallpaper yang menyesuaikan warna tema.
+
+> [!IMPORTANT]
+> ZENITH AETHER adalah **modifikasi tidak resmi** berbasis [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) dan [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). Proyek ini tidak berafiliasi dengan Mojang, Microsoft, atau tim ZalithLauncher, dan bukan launcher resmi. Pengguna memerlukan akun Microsoft yang memiliki Minecraft: Java Edition.
+
+## Status
+
+Versi saat ini: **v0.1.0-alpha**. Build alpha bersifat debug-signed, belum teruji di semua perangkat Android/HarmonyOS, dan wallpaper video belum tersedia.
+
+## Fitur
+
+- Dashboard Liquid Glass dengan sidebar kaca, top bar kaca, backdrop blur, highlight tepi, dan refleksi.
+- Latar anime bergerak orisinal berwarna ungu; warna dapat diubah dan wallpaper menyesuaikan palet tema.
+- 26 preset tema, tema JSON kustom, impor font TTF/OTF, wallpaper gambar, widget Beranda, dan kustomisasi navigasi.
+- Satu UI menyatu dalam Bahasa Indonesia: Beranda, Versi, Jelajahi, Sesuaikan, dan Pengaturan.
+- Fungsi launcher upstream terjangkau dari UI ZENITH: akun, versi/instance, unduh game, modpack, mod, resource pack, shader, file manager, multiplayer, grafis, kontrol/sentuh, gamepad, Java, dan pengaturan lainnya.
+- Ikon Z lavender ZENITH AETHER.
+
+## Unduh dan instal
+
+Unduh dari halaman **Releases** repository ini. Untuk HP/tablet Android modern, termasuk Huawei MatePad, pilih file `ZENITH-AETHER-0.1.0-alpha-arm64-v8a.apk`. Buka APK, izinkan instalasi dari sumber tersebut bila diminta, lalu masuk dengan akun Microsoft pemilik Minecraft: Java Edition.
+
+## Lisensi dan atribusi
+
+ZENITH AETHER didistribusikan di bawah **GNU GPL v3**, sama seperti ZalithLauncher2. Source code modifikasi tersedia di repository ini. Atribusi dan pemberitahuan hak cipta upstream dipertahankan. Dokumen legal proprietary upstream tidak disertakan dalam build ZENITH AETHER.
+
+---
+
+## README upstream ZalithLauncher2
+
 # Zalith Launcher 2
 ![Downloads](https://img.shields.io/github/downloads/ZalithLauncher/ZalithLauncher2/total)
 [![Sponsor](https://img.shields.io/badge/sponsor-30363D?logo=GitHub-Sponsors)](https://afdian.com/a/MovTery)
