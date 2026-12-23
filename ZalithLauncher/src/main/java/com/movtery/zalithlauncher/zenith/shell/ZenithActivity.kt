@@ -16,7 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,8 +27,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.movtery.guide.GuideHost
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.filemanager.FileManagerLauncher
+import com.movtery.zalithlauncher.filemanager.events.FileManagerEvent
+import com.movtery.zalithlauncher.filemanager.events.FileManagerEventRegistrar
+import com.movtery.zalithlauncher.game.path.getVersionsHome
+import com.movtery.zalithlauncher.game.plugin.PluginLoader
+import com.movtery.zalithlauncher.game.renderer.Renderers
+import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.LauncherSettings
+import com.movtery.zalithlauncher.ui.activities.MainActivity
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.base.ObserveFullScreenSetting
 import com.movtery.zalithlauncher.ui.guide.NextTipLabel
@@ -60,6 +72,7 @@ import com.movtery.zalithlauncher.zenith.designsystem.GlassThemeProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlinx.coroutines.withContext
 
 /**
@@ -135,7 +148,16 @@ class ZenithActivity : BaseAppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Inisialisasi yang dulu hanya ada di MainActivity.onCreate;
+        // sekarang Activity ini layar utama setelah splash, jadi
+        // renderer/plugin/notifikasi/file-manager wajib disiapkan di
+        // sini agar Play dan layar upstream berfungsi. Impor eksternal
+        // tetap ditangani MainActivity (Splash meneruskannya ke sana).
+        Renderers.init()
+        PluginLoader.loadAllPlugins(this, false)
         refreshData()
+        FileManagerEventRegistrar(this, ::onFileManagerEvent).also { it.start() }
+        NotificationManager.initManager(this)
 
         // Error dari layar upstream / launch ditampilkan seperti MainActivity.
         lifecycleScope.launch {
@@ -158,8 +180,17 @@ class ZenithActivity : BaseAppCompatActivity() {
         setContent {
             val presetName = ZenithSettings.themePreset.state
             val qualityName = ZenithSettings.glassQuality.state
-            val preset = GlassPresets.byName(presetName)
+            val customThemeJson = ZenithSettings.customThemeJson.state
+            val preset = ZenithPersonalization.presetFromJson(customThemeJson)
+                ?: GlassPresets.byName(presetName)
             val quality = ZenithSettings.qualityFromName(qualityName)
+            val fontName = ZenithSettings.customFontName.state
+            val context = LocalContext.current
+            val fontFamily = remember(fontName) {
+                ZenithPersonalization.fileIn(context, fontName)?.let { file ->
+                    runCatching { FontFamily(Font(file)) }.getOrNull()
+                }
+            }
 
             var upstreamVisible by remember { mutableStateOf(false) }
             var seenUpstreamScreen by remember { mutableStateOf(false) }
@@ -190,7 +221,7 @@ class ZenithActivity : BaseAppCompatActivity() {
                 }
             }
 
-            GlassThemeProvider(preset = preset, quality = quality) {
+            GlassThemeProvider(preset = preset, quality = quality, fontFamily = fontFamily) {
                 if (upstreamVisible) {
                     // Didaftarkan sebelum MainScreen: handler back
                     // NavDisplay upstream menang selama stack bisa
@@ -272,7 +303,81 @@ class ZenithActivity : BaseAppCompatActivity() {
                             }
                         },
                         selectedPageIndex = shellPageIndex,
-                        onSelectPage = { shellPageIndex = it }
+                        onSelectPage = { shellPageIndex = it },
+                        onOpenUpstreamFull = {
+                            startActivity(
+                                Intent(
+                                    this@ZenithActivity,
+                                    MainActivity::class.java
+                                )
+                            )
+                        },
+                        onOpenSettingsPage = { page ->
+                            openUpstream {
+                                screenBackStackModel.mainScreen
+                                    .removeAndNavigateTo(
+                                        removes = screenBackStackModel
+                                            .clearBeforeNavKeys,
+                                        screenKey = screenBackStackModel
+                                            .settingsScreen
+                                    )
+                                screenBackStackModel.settingsScreen
+                                    .clearWith(settingsPageKey(page))
+                            }
+                        },
+                        onOpenFileManager = {
+                            FileManagerLauncher.launch(
+                                context = this@ZenithActivity,
+                                rootPath = getVersionsHome(),
+                                currentPath = getVersionsHome(),
+                                logsDir = PathManager
+                                    .getLauncherLogsDir(this@ZenithActivity)
+                                    .absolutePath
+                            )
+                        },
+                        onOpenSkin = {
+                            val account = AccountsManager
+                                .currentAccountFlow.value
+                            if (account == null) {
+                                Toast.makeText(
+                                    this@ZenithActivity,
+                                    "Tambahkan akun dulu untuk membuka skin",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                openUpstream {
+                                    screenBackStackModel.mainScreen
+                                        .navigateTo(
+                                            screenKey = NestedNavKey
+                                                .AccountManager(
+                                                    FirstLoginMenu.NONE
+                                                ),
+                                            useClassEquality = true
+                                        )
+                                }
+                            } else {
+                                openUpstream {
+                                    val accountKey = NestedNavKey
+                                        .AccountManager(FirstLoginMenu.NONE)
+                                    accountKey.navigateTo(
+                                        NormalNavKey.AccountManager.Wardrobe(
+                                            account.uniqueUUID
+                                        )
+                                    )
+                                    screenBackStackModel.mainScreen
+                                        .navigateTo(
+                                            screenKey = accountKey,
+                                            useClassEquality = true
+                                        )
+                                }
+                            }
+                        },
+                        onOpenMultiplayer = {
+                            openUpstream {
+                                screenBackStackModel.mainScreen.navigateTo(
+                                    NormalNavKey.Multiplayer
+                                )
+                            }
+                        }
                     )
                     UpstreamOverlays(
                         openUpstream = ::openUpstream
@@ -282,12 +387,38 @@ class ZenithActivity : BaseAppCompatActivity() {
         }
     }
 
+    /** Sama seperti MainActivity: perubahan folder versi -> refresh. */
+    private fun onFileManagerEvent(event: FileManagerEvent) {
+        val versionsHome = File(getVersionsHome()).absolutePath
+        val touchesVersions = event.changedDirs.any { dir ->
+            val normalized = File(dir).absolutePath
+            normalized == versionsHome ||
+                normalized.startsWith("$versionsHome${File.separator}")
+        }
+        if (touchesVersions) {
+            VersionsManager.refresh("[FileManager] ${event.type.name}")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // Registry ZENITH tidak terdaftar di loadAllSettings upstream,
         // jadi reload sendiri agar nilai tidak basi setelah kembali
         // dari layar upstream / proses lain.
         ZenithSettings.reloadAll()
+    }
+
+    /** Halaman pengaturan ZENITH -> key pengaturan upstream. */
+    private fun settingsPageKey(page: ZenithSettingsPage) = when (page) {
+        ZenithSettingsPage.Renderer -> NormalNavKey.Settings.Renderer
+        ZenithSettingsPage.Game -> NormalNavKey.Settings.Game
+        ZenithSettingsPage.Control -> NormalNavKey.Settings.Control
+        ZenithSettingsPage.Gamepad -> NormalNavKey.Settings.Gamepad
+        ZenithSettingsPage.Launcher -> NormalNavKey.Settings.Launcher
+        ZenithSettingsPage.Java -> NormalNavKey.Settings.JavaManager
+        ZenithSettingsPage.ControlManager ->
+            NormalNavKey.Settings.ControlManager
+        ZenithSettingsPage.About -> NormalNavKey.Settings.AboutInfo
     }
 
     /** Kategori Discover shell -> key kategori katalog upstream. */

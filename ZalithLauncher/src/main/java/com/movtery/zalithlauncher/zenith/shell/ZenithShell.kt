@@ -1,9 +1,19 @@
 package com.movtery.zalithlauncher.zenith.shell
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,11 +31,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +46,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -52,9 +80,16 @@ import com.movtery.zalithlauncher.zenith.designsystem.GlassQuality
 import com.movtery.zalithlauncher.zenith.designsystem.GlassSwitch
 import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassTokens
 import com.movtery.zalithlauncher.zenith.designsystem.glassBlur
+import com.movtery.zalithlauncher.zenith.designsystem.glassSurface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /**
- * Kategori katalog Discover. Urutan dan isi mengikuti tab katalog
+ * Kategori katalog Jelajahi. Urutan dan isi mengikuti tab katalog
  * upstream (DownloadScreen): Game, Modpack, Mod, Resource Pack,
  * Saves, Shaders, Cari via ID, Favorites. Activity yang memetakan
  * tiap kategori ke key layar upstream-nya.
@@ -63,27 +98,30 @@ enum class ZenithDiscoverCategory {
     Game, Modpack, Mod, ResourcePack, Saves, Shaders, SearchById, Favorites
 }
 
+/** Halaman pengaturan upstream yang bisa dibuka langsung dari ZENITH. */
+enum class ZenithSettingsPage {
+    Renderer, Game, Control, Gamepad, Launcher, Java, ControlManager, About
+}
+
+private val PAGE_TITLES = listOf(
+    "Beranda", "Versi", "Jelajahi", "Sesuaikan", "Pengaturan"
+)
+
 /**
- * Shell ZENITH AETHER: 5 halaman (Home, Library, Discover, Customize,
- * Settings) dengan navigasi kaca melayang di bawah.
+ * Shell ZENITH AETHER: pengalaman utama setelah splash.
  *
- * Data nyata dari upstream: akun aktif
- * [AccountsManager.currentAccountFlow], daftar/versi terpilih/status
- * refresh [VersionsManager]. Play diteruskan ke [onPlay] (Activity yang
- * memanggil LaunchGameViewModel.tryLaunch). Layar upstream dibuka
- * lewat callback khusus per tujuan — [onOpenDiscover] per kategori
- * katalog, [onOpenSettings], [onOpenAccount], [onOpenVersionSettings]
- * per versi — yang di Activity menavigasi stack MainScreen upstream
- * yang sama; [onOpenUpstream] membuka layar utama upstream.
- * Tidak ada data palsu dan tidak ada tombol mati.
+ * Dashboard tablet landscape: sidebar kaca kiri (logo Z + 5 menu)
+ * bila lebar >= 840dp, top bar kaca berisi judul halaman, jam nyata,
+ * dan status akun/versi nyata. Layar sempit memakai navigasi kaca
+ * bawah yang sama. Latar anime ungu bergerak bawaan (aurora,
+ * bintang, kelopak, bulan sabit, siluet atap orisinal) atau wallpaper
+ * gambar impor pengguna, di belakang permukaan Liquid Glass.
  *
- * Tema/kualitas/label navigasi dibaca dari [ZenithSettings] lewat
- * `.state` dan ditulis dengan `.save(...)`, jadi perubahan di Customize
- * langsung diterapkan oleh GlassThemeProvider di Activity.
- *
- * [selectedPageIndex]/[onSelectPage] dihoist ke Activity agar halaman
- * shell terakhir tetap terbuka setelah kembali dari layar upstream
- * (komposisi shell dilepas selama host upstream tampil).
+ * Data nyata upstream: akun [AccountsManager.currentAccountFlow],
+ * versi [VersionsManager]. Play lewat [onPlay]
+ * (LaunchGameViewModel.tryLaunch di Activity). Layar upstream dibuka
+ * lewat callback per tujuan; [onOpenUpstreamFull] membuka
+ * MainActivity upstream penuh sebagai jalan kembali.
  */
 @Composable
 fun ZenithShell(
@@ -95,80 +133,453 @@ fun ZenithShell(
     onOpenAccount: () -> Unit = onOpenUpstream,
     onOpenVersionSettings: (Version) -> Unit = { onOpenUpstream() },
     selectedPageIndex: Int = 0,
-    onSelectPage: (Int) -> Unit = {}
+    onSelectPage: (Int) -> Unit = {},
+    onOpenUpstreamFull: () -> Unit = onOpenUpstream,
+    onOpenSettingsPage: (ZenithSettingsPage) -> Unit = { onOpenSettings() },
+    onOpenFileManager: () -> Unit = onOpenUpstream,
+    onOpenSkin: () -> Unit = onOpenAccount,
+    onOpenMultiplayer: () -> Unit = onOpenUpstream
 ) {
-    val selectedIndex = selectedPageIndex
+    val selectedIndex = selectedPageIndex.coerceIn(0, PAGE_TITLES.lastIndex)
     val showLabels = ZenithSettings.showNavLabels.state
+    val navHeight = ZenithSettings.parseFloat(
+        ZenithSettings.navHeightDp.state, 72f, 56f..96f
+    )
+    val navAlpha = ZenithSettings.parseFloat(
+        ZenithSettings.navAlpha.state, 1f, 0.3f..1f
+    )
 
     val navItems = remember {
         listOf(
-            GlassNavItem(id = "home", label = "Home", glyph = "⌂"),
-            GlassNavItem(id = "library", label = "Library", glyph = "▦"),
-            GlassNavItem(id = "discover", label = "Discover", glyph = "⌕"),
-            GlassNavItem(id = "customize", label = "Customize", glyph = "✦"),
-            GlassNavItem(id = "settings", label = "Settings", glyph = "⚙")
+            GlassNavItem(id = "home", label = "Beranda", glyph = "⌂"),
+            GlassNavItem(id = "library", label = "Versi", glyph = "▦"),
+            GlassNavItem(id = "discover", label = "Jelajahi", glyph = "⌕"),
+            GlassNavItem(id = "customize", label = "Sesuaikan", glyph = "✦"),
+            GlassNavItem(id = "settings", label = "Pengaturan", glyph = "⚙")
         )
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         DecorativeBackground()
+        val wide = maxWidth >= 840.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(bottom = 112.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 840.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 24.dp)
-            ) {
-                when (selectedIndex) {
-                    0 -> HomePage(onPlay = onPlay, onOpenUpstream = onOpenUpstream)
-                    1 -> LibraryPage(
-                        onOpenDiscoverGame = {
-                            onOpenDiscover(ZenithDiscoverCategory.Game)
-                        },
-                        onOpenVersionSettings = onOpenVersionSettings
-                    )
-                    2 -> DiscoverPage(onOpenDiscover = onOpenDiscover)
-                    3 -> CustomizePage()
-                    else -> SettingsPage(
+        if (wide) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                ZenithSidebar(
+                    items = navItems,
+                    selectedIndex = selectedIndex,
+                    onSelect = onSelectPage,
+                    containerAlpha = navAlpha,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, top = 16.dp, bottom = 16.dp)
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, end = 20.dp, top = 16.dp)
+                ) {
+                    ZenithTopBar(selectedIndex = selectedIndex)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    PageContent(
+                        selectedIndex = selectedIndex,
+                        onPlay = onPlay,
+                        onOpenUpstream = onOpenUpstream,
+                        onOpenDiscover = onOpenDiscover,
                         onOpenSettings = onOpenSettings,
-                        onOpenAccount = onOpenAccount
+                        onOpenAccount = onOpenAccount,
+                        onOpenVersionSettings = onOpenVersionSettings,
+                        onSelectPage = onSelectPage,
+                        onOpenUpstreamFull = onOpenUpstreamFull,
+                    onOpenSettingsPage = onOpenSettingsPage,
+                    onOpenFileManager = onOpenFileManager,
+                    onOpenSkin = onOpenSkin,
+                    onOpenMultiplayer = onOpenMultiplayer,
+                        onOpenSettingsPage = onOpenSettingsPage,
+                        onOpenFileManager = onOpenFileManager,
+                        onOpenSkin = onOpenSkin,
+                        onOpenMultiplayer = onOpenMultiplayer,
+                        bottomPadding = 20.dp
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                ZenithTopBar(selectedIndex = selectedIndex)
+                Spacer(modifier = Modifier.height(12.dp))
+                PageContent(
+                    selectedIndex = selectedIndex,
+                    onPlay = onPlay,
+                    onOpenUpstream = onOpenUpstream,
+                    onOpenDiscover = onOpenDiscover,
+                    onOpenSettings = onOpenSettings,
+                    onOpenAccount = onOpenAccount,
+                    onOpenVersionSettings = onOpenVersionSettings,
+                    onSelectPage = onSelectPage,
+                    onOpenUpstreamFull = onOpenUpstreamFull,
+                    onOpenSettingsPage = onOpenSettingsPage,
+                    onOpenFileManager = onOpenFileManager,
+                    onOpenSkin = onOpenSkin,
+                    onOpenMultiplayer = onOpenMultiplayer,
+                    bottomPadding = navHeight.dp + 40.dp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+            ) {
+                GlassNavigation(
+                    items = navItems,
+                    selectedIndex = selectedIndex,
+                    onSelect = onSelectPage,
+                    showLabels = showLabels,
+                    heightDp = navHeight.dp,
+                    containerAlpha = navAlpha
+                )
             }
         }
+    }
+}
 
-        Box(
+@Composable
+private fun PageContent(
+    selectedIndex: Int,
+    onPlay: () -> Unit,
+    onOpenUpstream: () -> Unit,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenVersionSettings: (Version) -> Unit,
+    onSelectPage: (Int) -> Unit,
+    onOpenUpstreamFull: () -> Unit,
+    onOpenSettingsPage: (ZenithSettingsPage) -> Unit,
+    onOpenFileManager: () -> Unit,
+    onOpenSkin: () -> Unit,
+    onOpenMultiplayer: () -> Unit,
+    bottomPadding: androidx.compose.ui.unit.Dp
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .widthIn(max = 640.dp)
+                // Dashboard Beranda memakai grid lebar; halaman lain
+                // dibatasi 840dp agar teks tetap nyaman dibaca.
+                .widthIn(max = if (selectedIndex == 0) 1180.dp else 840.dp)
                 .fillMaxWidth()
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = bottomPadding)
         ) {
-            GlassNavigation(
-                items = navItems,
-                selectedIndex = selectedIndex,
-                onSelect = onSelectPage,
-                showLabels = showLabels
+            when (selectedIndex) {
+                0 -> HomePage(
+                    onPlay = onPlay,
+                    onSelectPage = onSelectPage,
+                    onOpenDiscover = onOpenDiscover,
+                    onOpenAccount = onOpenAccount,
+                    onOpenSettings = onOpenSettings
+                )
+                1 -> LibraryPage(
+                    onOpenDiscoverGame = {
+                        onOpenDiscover(ZenithDiscoverCategory.Game)
+                    },
+                    onOpenVersionSettings = onOpenVersionSettings
+                )
+                2 -> DiscoverPage(onOpenDiscover = onOpenDiscover)
+                3 -> CustomizePage()
+                else -> SettingsPage(
+                    onOpenSettings = onOpenSettings,
+                    onOpenAccount = onOpenAccount,
+                    onOpenUpstreamFull = onOpenUpstreamFull,
+                    onOpenSettingsPage = onOpenSettingsPage,
+                    onOpenFileManager = onOpenFileManager,
+                    onOpenSkin = onOpenSkin,
+                    onOpenMultiplayer = onOpenMultiplayer,
+                    onOpenDiscover = onOpenDiscover,
+                    onSelectPage = onSelectPage
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Logo Z miring ZENITH AETHER, digambar vektor Compose orisinal. */
+@Composable
+private fun ZenithLogo(modifier: Modifier = Modifier) {
+    val tokens = LocalGlassTokens.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF050508))
+            .border(1.dp, tokens.border, RoundedCornerShape(16.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val z = Path().apply {
+                moveTo(w * 0.30f, h * 0.30f)
+                lineTo(w * 0.74f, h * 0.30f)
+                lineTo(w * 0.56f, h * 0.46f)
+                lineTo(w * 0.78f, h * 0.46f)
+                lineTo(w * 0.63f, h * 0.70f)
+                lineTo(w * 0.26f, h * 0.70f)
+                lineTo(w * 0.44f, h * 0.46f)
+                lineTo(w * 0.22f, h * 0.46f)
+                close()
+            }
+            drawPath(
+                path = z,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFFD6C6FF),
+                        Color(0xFFA78BFA),
+                        Color(0xFF7C5CFC)
+                    ),
+                    start = Offset(w * 0.2f, h * 0.3f),
+                    end = Offset(w * 0.8f, h * 0.7f)
+                )
             )
         }
     }
 }
 
-/** Gradasi + blob warna lembut di belakang permukaan kaca. */
+@Composable
+private fun ZenithSidebar(
+    items: List<GlassNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    containerAlpha: Float,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalGlassTokens.current
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = modifier
+            .width(196.dp)
+            .glassSurface(tokens, shape, strong = true, alphaScale = containerAlpha)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ZenithLogo(modifier = Modifier.size(52.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "ZENITH",
+                    color = tokens.textPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = "AETHER",
+                    color = tokens.accent,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(22.dp))
+        items.forEachIndexed { index, item ->
+            val isSelected = index == selectedIndex
+            val itemShape = RoundedCornerShape(18.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(itemShape)
+                    .background(
+                        if (isSelected) {
+                            tokens.accent.copy(alpha = 0.24f)
+                        } else {
+                            Color.Transparent
+                        },
+                        itemShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) {
+                            tokens.accent.copy(alpha = 0.5f)
+                        } else {
+                            Color.Transparent
+                        },
+                        shape = itemShape
+                    )
+                    .clickable { if (!isSelected) onSelect(index) }
+                    .semantics {
+                        contentDescription = item.label
+                        role = Role.Tab
+                        selected = isSelected
+                    }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.glyph,
+                    color = if (isSelected) tokens.accent else tokens.textSecondary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = item.label,
+                    color = if (isSelected) tokens.textPrimary else tokens.textSecondary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isSelected) {
+                        FontWeight.Bold
+                    } else {
+                        FontWeight.Medium
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = "Liquid Glass • Minecraft Java",
+            color = tokens.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2
+        )
+    }
+}
+
+@Composable
+private fun ZenithTopBar(selectedIndex: Int) {
+    val tokens = LocalGlassTokens.current
+    val account by AccountsManager.currentAccountFlow.collectAsState()
+    val currentVersion by VersionsManager.currentVersion.collectAsState()
+    var clock by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val format = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+        while (true) {
+            clock = format.format(Date())
+            delay(1000)
+        }
+    }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassSurface(tokens, shape, strong = true)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ZenithLogo(modifier = Modifier.size(38.dp))
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = PAGE_TITLES[selectedIndex],
+                color = tokens.textPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "ZENITH AETHER",
+                color = tokens.textSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1
+            )
+        }
+        StatusChip(
+            text = account?.username ?: "Belum ada akun"
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        StatusChip(
+            text = currentVersion?.getVersionName() ?: "Belum ada versi"
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        StatusChip(text = "◷ $clock")
+    }
+}
+
+@Composable
+private fun StatusChip(text: String) {
+    val tokens = LocalGlassTokens.current
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(tokens.accent.copy(alpha = 0.16f), shape)
+            .border(1.dp, tokens.border, shape)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = text,
+            color = tokens.textPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Latar shell: gradasi tema + anime ungu bergerak orisinal (aurora,
+ * bintang, kelopak, bulan sabit, siluet atap/bukit) digambar Compose,
+ * atau wallpaper gambar impor pengguna bila ada. Animasi berhenti
+ * saat lifecycle tidak RESUMED atau dimatikan di Sesuaikan.
+ */
 @Composable
 private fun DecorativeBackground() {
     val tokens = LocalGlassTokens.current
+    val context = LocalContext.current
+    val wallpaperName = ZenithSettings.wallpaperName.state
+    val wallpaperAlpha = ZenithSettings.parseFloat(
+        ZenithSettings.wallpaperAlpha.state, 0.85f, 0f..1f
+    )
+    val animated = ZenithSettings.animatedBackground.state
+
+    val wallpaper = remember(wallpaperName) {
+        ZenithPersonalization.fileIn(context, wallpaperName)?.let { file ->
+            ZenithPersonalization.loadBitmap(file)
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            resumed = event == Lifecycle.Event.ON_RESUME ||
+                (resumed && event != Lifecycle.Event.ON_PAUSE &&
+                    event != Lifecycle.Event.ON_STOP)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val transition = rememberInfiniteTransition(label = "zenithAnimeBg")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "zenithAnimePhase"
+    )
+    val t = if (animated && resumed) phase else 0f
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -176,30 +587,140 @@ private fun DecorativeBackground() {
                 Brush.verticalGradient(
                     colors = listOf(
                         tokens.background,
-                        tokens.primary.copy(alpha = 0.16f),
+                        tokens.primary.copy(alpha = 0.22f),
                         tokens.background
                     )
                 )
             )
     ) {
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(wallpaperAlpha)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.primary.copy(alpha = 0.20f))
+            )
+        }
+
+        // Aurora ungu bergerak (blob besar buram).
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 90.dp, y = (-70).dp)
-                .size(280.dp)
+                .offset(
+                    x = (70 + 36 * sin(t.toDouble())).dp,
+                    y = (-80 + 26 * sin(t.toDouble() * 0.7)).dp
+                )
+                .size(340.dp)
                 .glassBlur()
                 .clip(CircleShape)
-                .background(tokens.accent.copy(alpha = 0.20f))
+                .background(tokens.accent.copy(alpha = 0.24f))
         )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .offset(x = (-110).dp, y = 90.dp)
-                .size(300.dp)
+                .offset(
+                    x = (-120 + 30 * sin(t.toDouble() * 0.8 + 2.0)).dp,
+                    y = (80 + 22 * sin(t.toDouble() * 0.6 + 1.0)).dp
+                )
+                .size(360.dp)
                 .glassBlur()
                 .clip(CircleShape)
-                .background(tokens.primary.copy(alpha = 0.18f))
+                .background(tokens.primary.copy(alpha = 0.22f))
         )
+
+        AnimeSkyCanvas(phase = t)
+    }
+}
+
+/**
+ * Langit anime orisinal: bulan sabit, bintang berkelip, kelopak
+ * melayang, dan siluet bukit/atap di bawah. Tanpa karakter atau aset
+ * berhak cipta; semua bentuk digambar dari primitif Compose.
+ */
+@Composable
+private fun AnimeSkyCanvas(phase: Float) {
+    val tokens = LocalGlassTokens.current
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        // Bulan sabit kanan atas.
+        val moonCenter = Offset(w * 0.86f, h * 0.16f)
+        val moonRadius = h * 0.055f
+        drawCircle(
+            color = tokens.secondary.copy(alpha = 0.95f),
+            radius = moonRadius,
+            center = moonCenter
+        )
+        drawCircle(
+            color = tokens.background.copy(alpha = 0.92f),
+            radius = moonRadius * 0.86f,
+            center = moonCenter + Offset(moonRadius * 0.45f, -moonRadius * 0.18f)
+        )
+
+        // Bintang deterministik berkelip + melayang perlahan.
+        for (i in 0 until 70) {
+            val seedX = ((i * 37) % 100) / 100f
+            val seedY = ((i * 53) % 62) / 100f
+            val twinkle = 0.35f + 0.65f *
+                ((sin(phase.toDouble() * 2.0 + i * 1.7) + 1.0) / 2.0).toFloat()
+            val drift = sin(phase.toDouble() * 0.5 + i).toFloat() * 6f
+            drawCircle(
+                color = Color.White.copy(alpha = 0.55f * twinkle),
+                radius = if (i % 7 == 0) 2.6f else 1.5f,
+                center = Offset(w * seedX + drift, h * seedY)
+            )
+        }
+
+        // Kelopak lavender melayang turun miring.
+        for (i in 0 until 16) {
+            val speed = 0.012f + (i % 5) * 0.004f
+            val progress = ((phase / (2 * PI).toFloat()) * speed * 24f +
+                i * 0.173f) % 1f
+            val x = w * ((i * 29 % 100) / 100f) +
+                sin(phase.toDouble() + i * 2.1).toFloat() * 26f
+            val y = h * progress
+            val petal = Path().apply {
+                moveTo(x, y)
+                quadraticBezierTo(x + 10f, y - 6f, x + 16f, y + 4f)
+                quadraticBezierTo(x + 8f, y + 10f, x, y)
+                close()
+            }
+            drawPath(
+                path = petal,
+                color = tokens.accent.copy(alpha = 0.55f)
+            )
+        }
+
+        // Siluet bukit + atap pagoda orisinal di bawah.
+        val hill = Path().apply {
+            moveTo(0f, h)
+            lineTo(0f, h * 0.88f)
+            quadraticBezierTo(w * 0.22f, h * 0.78f, w * 0.45f, h * 0.88f)
+            quadraticBezierTo(w * 0.68f, h * 0.97f, w * 0.85f, h * 0.86f)
+            quadraticBezierTo(w * 0.95f, h * 0.80f, w, h * 0.84f)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(hill, color = tokens.background.copy(alpha = 0.62f))
+
+        val roofX = w * 0.08f
+        val roofY = h * 0.86f
+        val roof = Path().apply {
+            moveTo(roofX - 70f, roofY)
+            quadraticBezierTo(roofX, roofY - 34f, roofX + 70f, roofY)
+            lineTo(roofX + 46f, roofY + 10f)
+            lineTo(roofX - 46f, roofY + 10f)
+            close()
+        }
+        drawPath(roof, color = tokens.primary.copy(alpha = 0.38f))
     }
 }
 
@@ -250,7 +771,9 @@ private fun StatusRow(label: String, value: String) {
             text = value,
             color = tokens.textPrimary,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -273,6 +796,8 @@ private fun SecondaryButton(
             color = tokens.textPrimary,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
     }
@@ -281,19 +806,166 @@ private fun SecondaryButton(
 // ---------------------------------------------------------------- Home
 
 @Composable
-private fun HomePage(onPlay: () -> Unit, onOpenUpstream: () -> Unit) {
-    val tokens = LocalGlassTokens.current
-    val account by AccountsManager.currentAccountFlow.collectAsState()
-    val currentVersion by VersionsManager.currentVersion.collectAsState()
-    val isRefreshing by VersionsManager.isRefreshing.collectAsState()
+private fun HomePage(
+    onPlay: () -> Unit,
+    onSelectPage: (Int) -> Unit,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val order = ZenithPersonalization.parseWidgetOrder(
+        ZenithSettings.homeWidgetOrder.state
+    )
+    val hidden = ZenithPersonalization.parseWidgetHidden(
+        ZenithSettings.homeWidgetHidden.state
+    )
+    val visible = order.filter { it !in hidden }
 
     PageHeader(
-        title = "ZENITH AETHER",
-        subtitle = "Launcher Minecraft Java dengan tampilan Liquid Glass."
+        title = "Selamat datang di ZENITH AETHER",
+        subtitle = "Dashboard Minecraft Java dengan Liquid Glass ungu. " +
+            "Semua kartu terhubung ke data dan layar upstream nyata."
     )
 
+    if (visible.isEmpty()) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Semua widget Beranda disembunyikan. " +
+                    "Tampilkan lagi lewat Sesuaikan → Widget Beranda.",
+                color = LocalGlassTokens.current.textSecondary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        return
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val twoColumns = maxWidth >= 720.dp
+        if (twoColumns) {
+            Column {
+                visible.chunked(2).forEach { rowWidgets ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowWidgets.forEach { id ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                HomeWidget(
+                                    id = id,
+                                    onPlay = onPlay,
+                                    onSelectPage = onSelectPage,
+                                    onOpenDiscover = onOpenDiscover,
+                                    onOpenAccount = onOpenAccount,
+                                    onOpenSettings = onOpenSettings
+                                )
+                            }
+                        }
+                        if (rowWidgets.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
+        } else {
+            Column {
+                visible.forEach { id ->
+                    HomeWidget(
+                        id = id,
+                        onPlay = onPlay,
+                        onSelectPage = onSelectPage,
+                        onOpenDiscover = onOpenDiscover,
+                        onOpenAccount = onOpenAccount,
+                        onOpenSettings = onOpenSettings
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeWidget(
+    id: String,
+    onPlay: () -> Unit,
+    onSelectPage: (Int) -> Unit,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    when (id) {
+        "account" -> AccountWidget(onOpenAccount = onOpenAccount)
+        "version" -> VersionWidget(
+            onSelectPage = onSelectPage,
+            onOpenDiscover = onOpenDiscover
+        )
+        "play" -> PlayWidget(onPlay = onPlay)
+        else -> ActionsWidget(
+            onSelectPage = onSelectPage,
+            onOpenDiscover = onOpenDiscover,
+            onOpenSettings = onOpenSettings
+        )
+    }
+}
+
+@Composable
+private fun AccountWidget(onOpenAccount: () -> Unit) {
+    val tokens = LocalGlassTokens.current
+    val account by AccountsManager.currentAccountFlow.collectAsState()
     GlassPanel(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Selamat datang kembali",
+                color = tokens.textSecondary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = account?.username ?: "Belum ada akun aktif",
+                color = tokens.textPrimary,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (account == null) {
+                    "Tambahkan atau pilih akun agar bisa bermain."
+                } else {
+                    "Akun aktif siap dipakai untuk bermain."
+                },
+                color = tokens.textSecondary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SecondaryButton(
+                text = "Kelola akun",
+                onClick = onOpenAccount,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun VersionWidget(
+    onSelectPage: (Int) -> Unit,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit
+) {
+    val tokens = LocalGlassTokens.current
+    val currentVersion by VersionsManager.currentVersion.collectAsState()
+    val isRefreshing by VersionsManager.isRefreshing.collectAsState()
+    val versions by VersionsManager.versions.collectAsState()
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Versi terpilih",
+                color = tokens.textSecondary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = when {
                     isRefreshing -> "Memuat daftar versi…"
@@ -302,68 +974,122 @@ private fun HomePage(onPlay: () -> Unit, onOpenUpstream: () -> Unit) {
                 },
                 color = tokens.textPrimary,
                 style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "${versions.size} versi terinstal" +
+                    if (isRefreshing) " • sedang dimuat ulang" else " • siap",
+                color = tokens.textSecondary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = "Pilih versi",
+                    onClick = { onSelectPage(1) },
+                    modifier = Modifier.weight(1f)
+                )
+                SecondaryButton(
+                    text = "Unduh versi",
+                    onClick = { onOpenDiscover(ZenithDiscoverCategory.Game) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayWidget(onPlay: () -> Unit) {
+    val tokens = LocalGlassTokens.current
+    val account by AccountsManager.currentAccountFlow.collectAsState()
+    val currentVersion by VersionsManager.currentVersion.collectAsState()
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Siap bermain?",
+                color = tokens.textPrimary,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = when {
                     account == null ->
-                        "Belum ada akun aktif. Tambahkan atau pilih akun di layar upstream sebelum bermain."
-                    currentVersion == null && !isRefreshing ->
-                        "Akun aktif: ${account!!.username}. Pilih versi di Library atau unduh versi baru lewat Discover."
+                        "Belum ada akun aktif; dialog resmi akan memandu."
+                    currentVersion == null ->
+                        "Belum ada versi terpilih; dialog resmi akan memandu."
                     else ->
-                        "Akun aktif: ${account!!.username}. Siap bermain dengan versi terpilih."
+                        "${account!!.username} • ${currentVersion!!.getVersionName()}"
                 },
                 color = tokens.textSecondary,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            // Tombol selalu aktif: bila akun/versi kosong, dialog resmi
-            // LaunchGameOperation (NoAccount/NoVersion) yang menjelaskan
-            // dan menawarkan jalan ke layar upstream.
+            Spacer(modifier = Modifier.height(18.dp))
+            // Tombol selalu aktif: dialog resmi LaunchGameOperation
+            // (NoAccount/NoVersion) menjelaskan bila belum siap.
             GlassButton(
-                text = "Main",
+                text = "MAIN",
                 glyph = "▶",
                 onClick = onPlay,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
             )
         }
     }
+}
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
-        StatusRow(
-            label = "Akun aktif",
-            value = account?.username ?: "Belum ada"
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        StatusRow(
-            label = "Versi terpilih",
-            value = currentVersion?.getVersionName()
-                ?: if (isRefreshing) "Memuat…" else "Belum dipilih"
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        StatusRow(
-            label = "Status daftar versi",
-            value = if (isRefreshing) "Sedang dimuat ulang" else "Siap"
-        )
+@Composable
+private fun ActionsWidget(
+    onSelectPage: (Int) -> Unit,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val tokens = LocalGlassTokens.current
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Aksi cepat",
+                color = tokens.textPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = "▦ Versi saya",
+                    onClick = { onSelectPage(1) },
+                    modifier = Modifier.weight(1f)
+                )
+                SecondaryButton(
+                    text = "◆ Jelajahi mod",
+                    onClick = { onOpenDiscover(ZenithDiscoverCategory.Mod) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = "☀ Shader",
+                    onClick = {
+                        onOpenDiscover(ZenithDiscoverCategory.Shaders)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                SecondaryButton(
+                    text = "⚙ Pengaturan cepat",
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    SecondaryButton(
-        text = "Buka layar upstream",
-        onClick = onOpenUpstream,
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    Text(
-        text = "Layar utama upstream ZalithLauncher. Katalog unduhan ada di " +
-            "Discover, pengaturan dan akun upstream ada di Settings.",
-        color = tokens.textSecondary,
-        style = MaterialTheme.typography.bodySmall
-    )
 }
 
 // ------------------------------------------------------------- Library
@@ -379,7 +1105,7 @@ private fun LibraryPage(
     val isRefreshing by VersionsManager.isRefreshing.collectAsState()
 
     PageHeader(
-        title = "Library",
+        title = "Versi Terinstal",
         subtitle = "Versi Minecraft yang terinstal. Ketuk versi untuk memilihnya, atau buka detail untuk konfigurasi per versi."
     )
 
@@ -708,14 +1434,14 @@ private fun DiscoverPage(
                 "Buka proyek katalog langsung dari ID-nya."
             ),
             DiscoverCategory(
-                ZenithDiscoverCategory.Favorites, "♥", "Favorites",
+                ZenithDiscoverCategory.Favorites, "♥", "Favorit",
                 "Proyek katalog yang kamu tandai favorit."
             )
         )
     }
 
     PageHeader(
-        title = "Discover",
+        title = "Jelajahi",
         subtitle = "Jelajahi dan unduh konten Minecraft dari katalog upstream."
     )
 
@@ -773,7 +1499,7 @@ private fun CustomizePage() {
     val showLabels = ZenithSettings.showNavLabels.state
 
     PageHeader(
-        title = "Customize",
+        title = "Sesuaikan",
         subtitle = "Tema kaca diterapkan langsung dan tersimpan otomatis."
     )
 
@@ -784,7 +1510,8 @@ private fun CustomizePage() {
             rowPresets.forEach { preset ->
                 PresetCard(
                     preset = preset,
-                    isSelected = preset.name == currentPresetName,
+                    isSelected = preset.name == currentPresetName &&
+                        ZenithSettings.customThemeJson.state.isBlank(),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -851,6 +1578,9 @@ private fun CustomizePage() {
             )
         }
     }
+
+    Spacer(modifier = Modifier.height(20.dp))
+    ZenithCustomizeExtras()
 }
 
 @Composable
@@ -863,7 +1593,10 @@ private fun PresetCard(
     GlassCard(
         modifier = modifier,
         strong = isSelected,
-        onClick = { ZenithSettings.themePreset.save(preset.name) }
+        onClick = {
+            ZenithSettings.themePreset.save(preset.name)
+            ZenithSettings.customThemeJson.save("")
+        }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -947,7 +1680,14 @@ private fun QualityCard(
 @Composable
 private fun SettingsPage(
     onOpenSettings: () -> Unit,
-    onOpenAccount: () -> Unit
+    onOpenAccount: () -> Unit,
+    onOpenUpstreamFull: () -> Unit = onOpenSettings,
+    onOpenSettingsPage: (ZenithSettingsPage) -> Unit = { onOpenSettings() },
+    onOpenFileManager: () -> Unit = onOpenSettings,
+    onOpenSkin: () -> Unit = onOpenAccount,
+    onOpenMultiplayer: () -> Unit = onOpenSettings,
+    onOpenDiscover: (ZenithDiscoverCategory) -> Unit = {},
+    onSelectPage: (Int) -> Unit = {}
 ) {
     val tokens = LocalGlassTokens.current
     val currentPresetName = ZenithSettings.themePreset.state
@@ -956,7 +1696,7 @@ private fun SettingsPage(
     )
 
     PageHeader(
-        title = "Settings",
+        title = "Pengaturan",
         subtitle = "Pengaturan shell ZENITH AETHER dan jalan ke pengaturan upstream."
     )
 
@@ -975,9 +1715,73 @@ private fun SettingsPage(
         )
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
-    SectionTitle("Upstream ZalithLauncher")
 
+    Spacer(modifier = Modifier.height(20.dp))
+    SectionTitle("Semua fungsi")
+    Text(
+        text = "Semua fungsi upstream terjangkau dari sini, tanpa " +
+            "perlu berpindah aplikasi atau UI terpisah.",
+        color = tokens.textSecondary,
+        style = MaterialTheme.typography.bodySmall
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    val functions: List<Pair<String, () -> Unit>> = listOf(
+        "Akun" to onOpenAccount,
+        "Skin / wardrobe" to onOpenSkin,
+        "Versi saya" to { onSelectPage(1) },
+        "Unduh game" to { onOpenDiscover(ZenithDiscoverCategory.Game) },
+        "Modpack" to { onOpenDiscover(ZenithDiscoverCategory.Modpack) },
+        "Mod" to { onOpenDiscover(ZenithDiscoverCategory.Mod) },
+        "Resource pack" to {
+            onOpenDiscover(ZenithDiscoverCategory.ResourcePack)
+        },
+        "Shader" to { onOpenDiscover(ZenithDiscoverCategory.Shaders) },
+        "Saves" to { onOpenDiscover(ZenithDiscoverCategory.Saves) },
+        "Favorit" to { onOpenDiscover(ZenithDiscoverCategory.Favorites) },
+        "File manager" to onOpenFileManager,
+        "Multiplayer" to onOpenMultiplayer,
+        "Grafis / renderer" to {
+            onOpenSettingsPage(ZenithSettingsPage.Renderer)
+        },
+        "Pengaturan game" to { onOpenSettingsPage(ZenithSettingsPage.Game) },
+        "Sentuh / kontrol" to {
+            onOpenSettingsPage(ZenithSettingsPage.Control)
+        },
+        "Gamepad" to { onOpenSettingsPage(ZenithSettingsPage.Gamepad) },
+        "Tampilan launcher" to {
+            onOpenSettingsPage(ZenithSettingsPage.Launcher)
+        },
+        "Java" to { onOpenSettingsPage(ZenithSettingsPage.Java) },
+        "Layout kontrol" to {
+            onOpenSettingsPage(ZenithSettingsPage.ControlManager)
+        },
+        "Tentang" to { onOpenSettingsPage(ZenithSettingsPage.About) }
+    )
+    functions.chunked(2).forEach { rowFunctions ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            rowFunctions.forEach { (label, action) ->
+                SecondaryButton(
+                    text = label,
+                    onClick = action,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (rowFunctions.size == 1) {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+    SectionTitle("ZalithLauncher upstream")
+
+    SecondaryButton(
+        text = "Buka UI upstream penuh",
+        onClick = onOpenUpstreamFull,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(modifier = Modifier.height(12.dp))
     SecondaryButton(
         text = "Pengaturan upstream",
         onClick = onOpenSettings,
@@ -1005,6 +1809,7 @@ private fun SettingsPage(
         text = "Reset tema ke bawaan",
         onClick = {
             ZenithSettings.themePreset.save(GlassPresets.default.name)
+            ZenithSettings.customThemeJson.save("")
             ZenithSettings.glassQuality.save(GlassQuality.High.name)
             ZenithSettings.showNavLabels.save(true)
         },

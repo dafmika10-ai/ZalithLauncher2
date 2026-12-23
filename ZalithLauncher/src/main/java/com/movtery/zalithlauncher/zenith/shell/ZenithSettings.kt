@@ -66,6 +66,9 @@ object ZenithSettings : SettingsRegistry() {
     /** Id widget Home yang disembunyikan, CSV (kosong = semua tampil). */
     val homeWidgetHidden = stringSetting("zenithHomeWidgetHidden", "")
 
+    /** Animasi latar anime ungu bergerak (aurora/bintang/kelopak). */
+    val animatedBackground = boolSetting("zenithAnimatedBackground", true)
+
     /** Parse nama kualitas tersimpan; nilai tak dikenal jatuh ke High. */
     fun qualityFromName(name: String?): GlassQuality = when (name) {
         GlassQuality.Medium.name -> GlassQuality.Medium
