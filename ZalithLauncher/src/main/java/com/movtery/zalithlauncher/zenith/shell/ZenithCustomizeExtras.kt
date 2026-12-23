@@ -1,7 +1,12 @@
 package com.movtery.zalithlauncher.zenith.shell
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +38,26 @@ import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+
+/**
+ * Kontrak membuat dokumen JSON. Ditulis manual karena konstruktor
+ * ActivityResultContracts.CreateDocument(mimeType) gagal dikompilasi
+ * pada versi AndroidX Activity proyek ini (bisect Build CI #20-#22).
+ */
+private class CreateJsonDocumentContract :
+    ActivityResultContract<String, Uri?>() {
+    override fun createIntent(context: Context, input: String): Intent {
+        return Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, input)
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        return if (resultCode == Activity.RESULT_OK) intent?.data else null
+    }
+}
 
 /**
  * Bagian personalisasi lanjutan di halaman Sesuaikan: ikon launcher,
@@ -235,6 +260,33 @@ fun ZenithCustomizeExtras() {
     Spacer(modifier = Modifier.height(20.dp))
     SectionHeader("Tema JSON")
     val customJson = ZenithSettings.customThemeJson.state
+    val themeExporter = rememberLauncherForActivityResult(
+        CreateJsonDocumentContract()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val preset = ZenithPersonalization.presetFromJson(customJson)
+                    ?: GlassPresets.byName(ZenithSettings.themePreset.state)
+                val json = ZenithPersonalization.presetToJson(preset)
+                val ok: Boolean = withContext(Dispatchers.IO) {
+                    try {
+                        val out = context.contentResolver.openOutputStream(uri)
+                        if (out == null) {
+                            false
+                        } else {
+                            out.use { stream ->
+                                stream.write(json.toByteArray(Charsets.UTF_8))
+                            }
+                            true
+                        }
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                toast(if (ok) "Tema diekspor" else "Gagal mengekspor tema")
+            }
+        }
+    }
     val themeImporter = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -303,7 +355,7 @@ fun ZenithCustomizeExtras() {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton(
                 text = "Ekspor tema",
-                onClick = { toast("Ekspor tema") },
+                onClick = { themeExporter.launch("zenith-aether-theme.json") },
                 modifier = Modifier.weight(1f)
             )
             GlassButton(
