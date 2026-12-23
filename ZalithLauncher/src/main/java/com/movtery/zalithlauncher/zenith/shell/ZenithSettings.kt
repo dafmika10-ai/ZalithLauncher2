@@ -60,11 +60,18 @@ object ZenithSettings : SettingsRegistry() {
      * yang hilang ditambahkan di akhir oleh parser.
      */
     val homeWidgetOrder = stringSetting(
-        "zenithHomeWidgetOrder", "account,version,play,actions"
+        "zenithHomeWidgetOrder", "account,photo1,version,photo2,play,actions"
     )
 
     /** Id widget Home yang disembunyikan, CSV (kosong = semua tampil). */
     val homeWidgetHidden = stringSetting("zenithHomeWidgetHidden", "")
+
+    /** Nama file foto widget 1/2 di filesDir/zenith (lokal saja). */
+    val photo1Name = stringSetting("zenithPhoto1Name", "")
+    val photo2Name = stringSetting("zenithPhoto2Name", "")
+    /** Posisi crop foto: center/top/bottom. */
+    val photo1Align = stringSetting("zenithPhoto1Align", "center")
+    val photo2Align = stringSetting("zenithPhoto2Align", "center")
 
     /** Animasi latar anime ungu bergerak (aurora/bintang/kelopak). */
     val animatedBackground = boolSetting("zenithAnimatedBackground", true)
