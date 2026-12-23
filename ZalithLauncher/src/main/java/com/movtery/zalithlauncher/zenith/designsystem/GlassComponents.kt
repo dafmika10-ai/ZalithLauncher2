@@ -56,17 +56,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 
 /*
- * Catatan batasan blur:
- * Blur latar sungguhan (backdrop blur, seperti Haze) tidak tersedia hanya
- * dengan Compose bawaan: Modifier.blur mengaburkan konten elemen itu
- * sendiri, bukan apa yang ada di belakangnya. Jadi permukaan kaca di sini
- * adalah lapisan semi-transparan + border tipis + highlight tepi atas.
- * Agar terlihat seperti kaca buram, gambar konten dekoratif (wallpaper,
- * gradasi, blob warna) di belakang komponen lalu beri Modifier.glassBlur()
- * pada konten dekoratif tersebut. Di API < 31 atau kualitas Low, glassBlur
- * tidak melakukan apa-apa dan kaca tetap terbaca berkat alpha permukaan.
+ * Backdrop blur/refraksi nyata memakai Haze (dev.chrisbanes.haze,
+ * terpin) lewat glassSurface; latar shell adalah hazeSource.
+ * Kualitas Low = fallback translusen tanpa backdrop blur untuk
+ * perangkat lemah. Modifier.blur bawaan hanya untuk konten dekoratif.
  */
 
 /**
@@ -85,41 +83,64 @@ fun Modifier.glassBlur(radius: Dp): Modifier =
 fun Modifier.glassBlur(): Modifier = glassBlur(LocalGlassTokens.current.blurRadius)
 
 /**
- * Permukaan kaca: latar semi-transparan, border tipis, dan garis highlight
- * di tepi atas. [strong] memakai permukaan yang lebih pekat.
+ * Permukaan kaca Liquid Glass.
+ *
+ * Bila [LocalGlassHazeState] tersedia dan kualitas bukan Low, memakai
+ * Haze Glass (backdrop blur + refraksi + highlight nyata dari konten
+ * di belakang permukaan, mis. wallpaper anime bergerak). Kualitas Low
+ * atau tanpa Haze state jatuh ke permukaan translusen berlapis +
+ * border + highlight tepi atas (fallback perangkat lemah, tetap
+ * terbaca). [alphaScale] mengatur transparansi tambahan (navigasi).
  */
+@Composable
 fun Modifier.glassSurface(
     tokens: GlassTokens,
     shape: Shape = RoundedCornerShape(24.dp),
     strong: Boolean = false,
     alphaScale: Float = 1f
-): Modifier = this
-    .clip(shape)
-    .background(
-        (if (strong) tokens.surfaceStrong else tokens.surface).let { surface ->
-            if (alphaScale >= 1f) {
-                surface
-            } else {
-                surface.copy(
-                    alpha = (surface.alpha * alphaScale.coerceIn(0f, 1f))
-                        .coerceIn(0f, 1f)
-                )
-            }
-        },
-        shape
+): Modifier {
+    val hazeState = LocalGlassHazeState.current
+    val surface = if (strong) tokens.surfaceStrong else tokens.surface
+    val scaledSurface = surface.copy(
+        alpha = (surface.alpha * alphaScale.coerceIn(0f, 1f))
+            .coerceIn(0f, 1f)
     )
-    .border(width = 1.dp, color = tokens.border, shape = shape)
-    .drawWithContent {
-        drawContent()
-        // Highlight tepi atas: garis tipis di dalam border.
-        val inset = size.height.coerceAtMost(28.dp.toPx())
-        drawLine(
-            color = tokens.highlight,
-            start = Offset(inset, 1.dp.toPx()),
-            end = Offset(size.width - inset, 1.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
+    val base = if (hazeState != null && tokens.quality != GlassQuality.Low) {
+        val tintAlpha = (if (strong) 0.50f else 0.38f) *
+            alphaScale.coerceIn(0f, 1f)
+        this.hazeGlass(
+            input = HazeInput.Sources(hazeState),
+            style = GlassStyle.regular.then {
+                shape(shape)
+                tint(surface.copy(alpha = tintAlpha))
+            }
         )
+    } else {
+        this
+            .clip(shape)
+            .background(scaledSurface, shape)
     }
+    return base
+        .border(width = 1.dp, color = tokens.border, shape = shape)
+        .drawWithContent {
+            drawContent()
+            // Highlight tepi atas: garis tipis di dalam border.
+            val inset = size.height.coerceAtMost(28.dp.toPx())
+            drawLine(
+                color = tokens.highlight,
+                start = Offset(inset, 1.dp.toPx()),
+                end = Offset(size.width - inset, 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+            // Refleksi lembut diagonal di sudut kiri atas.
+            drawLine(
+                color = tokens.highlight.copy(alpha = 0.35f),
+                start = Offset(2.dp.toPx(), size.height * 0.45f),
+                end = Offset(size.width * 0.35f, 2.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+}
 
 /** [glassSurface] dengan token aktif. */
 @Composable

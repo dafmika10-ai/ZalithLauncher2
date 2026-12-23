@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -318,6 +320,13 @@ val LocalGlassTokens = staticCompositionLocalOf<GlassTokens> {
     GlassTokens.from(GlassPresets.default, GlassQuality.High)
 }
 
+/**
+ * State Haze untuk backdrop blur/refraksi nyata di belakang permukaan
+ * kaca. Latar shell mendaftarkan diri dengan hazeSource(state ini);
+ * [glassSurface] mengonsumsi. Null = fallback permukaan translusen.
+ */
+val LocalGlassHazeState = staticCompositionLocalOf<HazeState?> { null }
+
 /** ColorScheme Material3 turunan preset, agar komponen M3 ikut bertema. */
 fun GlassPreset.toColorScheme(): ColorScheme {
     val surface = lerp(background, text, if (isLight) 0.02f else 0.08f)
@@ -416,8 +425,12 @@ fun GlassThemeProvider(
         }
     }
 
+    val hazeState = rememberHazeState()
     MaterialTheme(colorScheme = colorScheme, typography = typography) {
-        CompositionLocalProvider(LocalGlassTokens provides tokens) {
+        CompositionLocalProvider(
+            LocalGlassTokens provides tokens,
+            LocalGlassHazeState provides hazeState
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

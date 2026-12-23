@@ -411,6 +411,9 @@ buildKeys {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // ZENITH AETHER: backdrop blur/refraksi Liquid Glass nyata (Haze, terpin)
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
