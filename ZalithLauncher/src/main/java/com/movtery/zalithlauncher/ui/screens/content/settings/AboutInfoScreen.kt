@@ -106,7 +106,7 @@ fun AboutInfoScreen(
                         val launcherName = remember { launcherName() }
 
                         ButtonIconItem(
-                            icon = painterResource(R.drawable.img_launcher),
+                            icon = painterResource(R.drawable.ic_zenith_aether_foreground),
                             title = BuildKeys.LAUNCHER_NAME,
                             text = stringResource(R.string.about_launcher_version, BuildConfig.VERSION_NAME),
                             button = {
@@ -124,14 +124,14 @@ fun AboutInfoScreen(
                         )
 
                         ButtonIconItem(
-                            icon = painterResource(R.drawable.img_avatar_movtery),
-                            title = stringResource(R.string.about_launcher_author_movtery_title),
-                            text = stringResource(R.string.about_launcher_author_movtery_text, launcherName),
+                            icon = painterResource(R.drawable.ic_zenith_aether_foreground),
+                            title = "ZENITH AETHER",
+                            text = "Berdasarkan ZalithLauncher2 & PojavLauncher · GPL v3 · Bukan produk resmi Mojang/Microsoft",
                             button = {
                                 Button(
-                                    onClick = { openLink(URL_SUPPORT) }
+                                    onClick = { openLink("https://github.com/ZalithLauncher/ZalithLauncher2") }
                                 ) {
-                                    Text(text = stringResource(R.string.about_sponsor))
+                                    Text(text = "Sumber")
                                 }
                             }
                         )
@@ -147,23 +147,11 @@ fun AboutInfoScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val launcherName = remember { launcherName() }
 
-                        ButtonIconItem(
-                            icon = painterResource(R.drawable.img_sponsor),
-                            title = stringResource(R.string.about_sponsors_title),
-                            text = stringResource(R.string.about_sponsors_summary, launcherName),
-                            button = {
-                                Button(
-                                    onClick = onViewSponsors
-                                ) {
-                                    Text(text = stringResource(R.string.generic_view))
-                                }
-                            }
-                        )
 
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_avatar_bangbang93),
                             title = "bangbang93",
-                            text = stringResource(R.string.about_acknowledgements_bangbang93_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_bangbang93_text, BuildKeys.LAUNCHER_NAME),
                             button = {
                                 Button(
                                     onClick = { openLink("https://ifdian.net/a/bangbang93") }
@@ -175,27 +163,27 @@ fun AboutInfoScreen(
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_launcher_fcl),
                             title = "Fold Craft Launcher",
-                            text = stringResource(R.string.about_acknowledgements_fcl_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_fcl_text, BuildKeys.LAUNCHER_NAME),
                             openLicense = { openLicense(R.raw.fcl_license) },
                             openLink = { openLink("https://github.com/FCL-Team/FoldCraftLauncher") }
                         )
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_launcher_hmcl),
                             title = "Hello Minecraft! Launcher",
-                            text = stringResource(R.string.about_acknowledgements_hmcl_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_hmcl_text, BuildKeys.LAUNCHER_NAME),
                             openLicense = { openLicense(R.raw.hmcl_license) },
                             openLink = { openLink("https://github.com/HMCL-dev/HMCL") }
                         )
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_platform_mcmod),
                             title = stringResource(R.string.about_acknowledgements_mcmod),
-                            text = stringResource(R.string.about_acknowledgements_mcmod_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_mcmod_text, BuildKeys.LAUNCHER_NAME),
                             openLink = { openLink(URL_MCMOD) }
                         )
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_avatar_mcim),
                             title = "mcmod-info-mirror",
-                            text = stringResource(R.string.about_acknowledgements_mcim_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_mcim_text, BuildKeys.LAUNCHER_NAME),
                             button = {
                                 Button(
                                     onClick = { openLink("https://www.mcimirror.top/sponsor") }
@@ -207,20 +195,20 @@ fun AboutInfoScreen(
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_platform_modrinth),
                             title = "Modrinth App",
-                            text = stringResource(R.string.about_acknowledgements_modrinth_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_modrinth_text, BuildKeys.LAUNCHER_NAME),
                             openLicense = { openLicense(PetLibR.raw.modrinth_license) },
                             openLink = { openLink("https://github.com/modrinth/code") },
                         )
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_launcher_pcl2),
                             title = "Plain Craft Launcher 2",
-                            text = stringResource(R.string.about_acknowledgements_pcl_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_pcl_text, BuildKeys.LAUNCHER_NAME),
                             openLink = { openLink("https://github.com/Meloong-Git/PCL") }
                         )
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_launcher_pojav),
                             title = "PojavLauncher",
-                            text = stringResource(R.string.about_acknowledgements_pojav_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            text = stringResource(R.string.about_acknowledgements_pojav_text, BuildKeys.LAUNCHER_NAME),
                             openLicense = { openLicense(R.raw.lgpl_3_license) },
                             openLink = { openLink("https://github.com/PojavLauncherTeam/PojavLauncher") }
                         )
