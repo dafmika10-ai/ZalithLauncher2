@@ -45,6 +45,10 @@ import com.movtery.zalithlauncher.utils.festival.Festival
 import com.movtery.zalithlauncher.utils.festival.LocalFestivals
 import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
+import com.movtery.zalithlauncher.zenith.designsystem.GlassPresets
+import com.movtery.zalithlauncher.zenith.designsystem.toColorScheme
+import com.movtery.zalithlauncher.zenith.shell.ZenithPersonalization
+import com.movtery.zalithlauncher.zenith.shell.ZenithSettings
 import top.yukonga.miuix.kmp.utils.MiuixOverscrollFactory
 
 private val embermireLight = lightColorScheme(
@@ -617,7 +621,18 @@ fun ZalithLauncherTheme(
 
     val context = LocalContext.current
 
-    val targetColorScheme = remember(darkTheme, dynamicColor, colorTheme, customColor, customPaletteStyle) {
+    // ZENITH AETHER: every hosted upstream screen (account, download,
+    // settings, multiplayer, file manager, unpack) uses the active
+    // ZENITH glass preset scheme, never the upstream grey/blue palette.
+    val zenithPresetName = ZenithSettings.themePreset.state
+    val zenithCustomJson = ZenithSettings.customThemeJson.state
+    val zenithScheme = remember(zenithPresetName, zenithCustomJson) {
+        (ZenithPersonalization.presetFromJson(zenithCustomJson)
+            ?: GlassPresets.byName(zenithPresetName)).toColorScheme()
+    }
+    val targetColorScheme = zenithScheme
+    @Suppress("UNUSED_EXPRESSION")
+    remember(darkTheme, dynamicColor, colorTheme, customColor, customPaletteStyle) {
         when {
             dynamicColor && colorTheme == ColorThemeType.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
