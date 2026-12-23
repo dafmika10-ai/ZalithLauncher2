@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Obsidian black background with a faint violet glow behind the Z. -->
+<!-- Obsidian black background full-bleed, no circle: Z merges into obsidian. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -8,8 +8,4 @@
     <path
         android:pathData="M0,0 L108,0 L108,108 L0,108 Z"
         android:fillColor="#050508" />
-    <path
-        android:pathData="M54,22 a32,32 0 1,0 0.001,0 Z"
-        android:fillColor="#7C5CFC"
-        android:fillAlpha="0.16" />
 </vector>
