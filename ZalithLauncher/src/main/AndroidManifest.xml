@@ -28,9 +28,9 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:networkSecurityConfig="@xml/network_security_config"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_zenith_aether"
         android:label="${launcher_name}"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_zenith_aether_round"
         android:theme="@style/AppTheme.ZalithLauncher"
         android:appCategory="game"
         android:supportsRtl="true"
@@ -51,13 +51,43 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation"
-            android:screenOrientation="sensorLandscape">
+            android:screenOrientation="sensorLandscape" />
+
+        <!--
+          ZENITH AETHER launcher icon (default ON): slanted lavender Z.
+          SplashActivity itself stays enabled and remains the target of
+          the upstream import aliases below; only the LAUNCHER entry
+          moved to these two aliases so Customize can swap the home
+          screen icon/name via PackageManager without breaking import.
+          Upstream ZalithLauncher attribution stays in About/README.
+        -->
+        <activity-alias
+            android:name="com.movtery.zalithlauncher.zenith.ZenithAetherLauncher"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_zenith_aether"
+            android:label="ZENITH AETHER"
+            android:roundIcon="@mipmap/ic_zenith_aether_round"
+            android:targetActivity=".ui.activities.SplashActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.movtery.zalithlauncher.zenith.UpstreamLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="${launcher_name}"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".ui.activities.SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity-alias
             android:label="@string/import_modpack"

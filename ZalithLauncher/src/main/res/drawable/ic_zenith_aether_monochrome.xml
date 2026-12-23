@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZENITH AETHER monochrome (themed icon) silhouette: same Z shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M32,36 L80,36 L60,52 L84,52 L68,74 L28,74 L48,52 L24,52 Z"
+        android:fillColor="#FFFFFF" />
+</vector>

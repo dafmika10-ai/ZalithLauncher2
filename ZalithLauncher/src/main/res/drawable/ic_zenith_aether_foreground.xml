@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ZENITH AETHER app icon foreground: clean vector redraw of kael's
+  reference (slanted geometric lavender Z, glass highlight, on black).
+  Not a screenshot. Adaptive-icon safe zone respected (Z inside
+  roughly 24..84 of the 108 viewport).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- soft drop shadow -->
+    <path
+        android:pathData="M32,37 L80,37 L60,53 L84,53 L68,75 L28,75 L48,53 L24,53 Z"
+        android:fillColor="#000000"
+        android:fillAlpha="0.45"
+        android:translateY="1.6" />
+    <!-- Z body with lavender/violet gradient -->
+    <path android:pathData="M32,36 L80,36 L60,52 L84,52 L68,74 L28,74 L48,52 L24,52 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="24"
+                android:startY="36"
+                android:endX="84"
+                android:endY="74"
+                android:type="linear">
+                <item android:offset="0" android:color="#D6C6FF" />
+                <item android:offset="0.45" android:color="#A78BFA" />
+                <item android:offset="1" android:color="#7C5CFC" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- glass bevel: light inner edge -->
+    <path
+        android:pathData="M32,36 L80,36 L60,52 L84,52 L68,74 L28,74 L48,52 L24,52 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="1.4"
+        android:strokeColor="#EDE9FE"
+        android:strokeAlpha="0.85" />
+    <!-- top glass highlight -->
+    <path
+        android:pathData="M33.5,38.2 L76,38.2 L64,48 L44,48 L30,48 Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.28" />
+    <path
+        android:pathData="M52,54.2 L80,54.2 L70,68 L40,68 Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.12" />
+</vector>
