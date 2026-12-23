@@ -91,10 +91,23 @@ fun Modifier.glassBlur(): Modifier = glassBlur(LocalGlassTokens.current.blurRadi
 fun Modifier.glassSurface(
     tokens: GlassTokens,
     shape: Shape = RoundedCornerShape(24.dp),
-    strong: Boolean = false
+    strong: Boolean = false,
+    alphaScale: Float = 1f
 ): Modifier = this
     .clip(shape)
-    .background(if (strong) tokens.surfaceStrong else tokens.surface, shape)
+    .background(
+        (if (strong) tokens.surfaceStrong else tokens.surface).let { surface ->
+            if (alphaScale >= 1f) {
+                surface
+            } else {
+                surface.copy(
+                    alpha = (surface.alpha * alphaScale.coerceIn(0f, 1f))
+                        .coerceIn(0f, 1f)
+                )
+            }
+        },
+        shape
+    )
     .border(width = 1.dp, color = tokens.border, shape = shape)
     .drawWithContent {
         drawContent()

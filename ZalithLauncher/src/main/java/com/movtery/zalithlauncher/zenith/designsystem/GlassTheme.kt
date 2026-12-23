@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -15,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -379,12 +382,41 @@ fun GlassPreset.toColorScheme(): ColorScheme {
 fun GlassThemeProvider(
     preset: GlassPreset = GlassPresets.default,
     quality: GlassQuality = GlassQuality.High,
+    fontFamily: FontFamily? = null,
     content: @Composable () -> Unit
 ) {
     val tokens = remember(preset, quality) { GlassTokens.from(preset, quality) }
     val colorScheme = remember(preset) { preset.toColorScheme() }
+    // Font kustom (impor TTF/OTF) diterapkan ke semua gaya teks shell.
+    // Layar upstream memasang ZalithLauncherTheme sendiri di dalam,
+    // jadi font upstream tidak ikut berubah.
+    val typography = remember(fontFamily) {
+        if (fontFamily == null) {
+            Typography()
+        } else {
+            val base = Typography()
+            fun TextStyle.withFont() = copy(fontFamily = fontFamily)
+            Typography(
+                displayLarge = base.displayLarge.withFont(),
+                displayMedium = base.displayMedium.withFont(),
+                displaySmall = base.displaySmall.withFont(),
+                headlineLarge = base.headlineLarge.withFont(),
+                headlineMedium = base.headlineMedium.withFont(),
+                headlineSmall = base.headlineSmall.withFont(),
+                titleLarge = base.titleLarge.withFont(),
+                titleMedium = base.titleMedium.withFont(),
+                titleSmall = base.titleSmall.withFont(),
+                bodyLarge = base.bodyLarge.withFont(),
+                bodyMedium = base.bodyMedium.withFont(),
+                bodySmall = base.bodySmall.withFont(),
+                labelLarge = base.labelLarge.withFont(),
+                labelMedium = base.labelMedium.withFont(),
+                labelSmall = base.labelSmall.withFont()
+            )
+        }
+    }
 
-    MaterialTheme(colorScheme = colorScheme) {
+    MaterialTheme(colorScheme = colorScheme, typography = typography) {
         CompositionLocalProvider(LocalGlassTokens provides tokens) {
             Box(
                 modifier = Modifier

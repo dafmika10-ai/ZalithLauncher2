@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -69,13 +70,16 @@ fun GlassNavigation(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    heightDp: Dp? = null,
+    containerAlpha: Float = 1f
 ) {
     require(items.isNotEmpty()) { "GlassNavigation membutuhkan minimal satu item" }
 
     val tokens = LocalGlassTokens.current
     val selected = selectedIndex.coerceIn(0, items.lastIndex)
-    val containerHeight = if (showLabels) 72.dp else 60.dp
+    val containerHeight = heightDp?.coerceIn(52.dp, 104.dp)
+        ?: if (showLabels) 72.dp else 60.dp
     val containerShape = RoundedCornerShape(28.dp)
     val indicatorShape = RoundedCornerShape(22.dp)
 
@@ -84,7 +88,7 @@ fun GlassNavigation(
             .fillMaxWidth()
             .height(containerHeight)
             .shadow(elevation = 14.dp, shape = containerShape, clip = false)
-            .glassSurface(tokens, containerShape, strong = true)
+            .glassSurface(tokens, containerShape, strong = true, alphaScale = containerAlpha)
             .selectableGroup()
             .pointerInput(items.size, selected) {
                 var totalDrag = 0f
@@ -168,6 +172,118 @@ fun GlassNavigation(
                     )
                     if (showLabels) {
                         Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            color = contentColor,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * Rail navigasi kaca vertikal untuk layar lebar (tablet landscape
+ * >= 840dp): pengganti navigasi bawah, menempel di sisi kiri.
+ * Indikator kaca meluncur vertikal dengan spring yang sama; ketuk
+ * item untuk berpindah. [showLabels] dan [containerAlpha] mengikuti
+ * kustomisasi navigasi yang sama dengan [GlassNavigation].
+ */
+@Composable
+fun GlassNavigationRail(
+    items: List<GlassNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = true,
+    containerAlpha: Float = 1f
+) {
+    require(items.isNotEmpty()) { "GlassNavigationRail membutuhkan minimal satu item" }
+
+    val tokens = LocalGlassTokens.current
+    val selected = selectedIndex.coerceIn(0, items.lastIndex)
+    val containerShape = RoundedCornerShape(28.dp)
+    val indicatorShape = RoundedCornerShape(22.dp)
+    val itemHeight = if (showLabels) 76.dp else 64.dp
+
+    BoxWithConstraints(
+        modifier = modifier
+            .width(92.dp)
+            .shadow(elevation = 14.dp, shape = containerShape, clip = false)
+            .glassSurface(
+                tokens, containerShape,
+                strong = true, alphaScale = containerAlpha
+            )
+            .selectableGroup()
+            .padding(vertical = 10.dp)
+    ) {
+        val indicatorOffset by animateDpAsState(
+            targetValue = itemHeight * selected,
+            animationSpec = spring(
+                dampingRatio = 0.7f,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "glassRailIndicator"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = 8.dp, y = indicatorOffset)
+                .width(76.dp)
+                .height(itemHeight)
+                .clip(indicatorShape)
+                .background(tokens.accent.copy(alpha = 0.22f), indicatorShape)
+                .border(1.dp, tokens.accent.copy(alpha = 0.45f), indicatorShape)
+        )
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { index, item ->
+                val isSelected = index == selected
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        tokens.accent
+                    } else {
+                        tokens.textSecondary
+                    },
+                    label = "glassRailItemColor"
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight)
+                        .clip(indicatorShape)
+                        .clickable { if (!isSelected) onSelect(index) }
+                        .semantics {
+                            contentDescription = item.label
+                            role = Role.Tab
+                            this.selected = isSelected
+                        }
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = item.glyph,
+                        color = contentColor,
+                        fontSize = 22.sp,
+                        fontWeight = if (isSelected) {
+                            FontWeight.Bold
+                        } else {
+                            FontWeight.Normal
+                        }
+                    )
+                    if (showLabels) {
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = item.label,
                             color = contentColor,
