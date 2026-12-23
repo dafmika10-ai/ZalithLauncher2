@@ -84,6 +84,10 @@ import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
 import com.movtery.zalithlauncher.zenith.designsystem.glassBlur
 import com.movtery.zalithlauncher.zenith.designsystem.glassSurface
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.TrafficStats
+import android.os.Process
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -473,6 +477,39 @@ private fun ZenithTopBar(selectedIndex: Int) {
             delay(1000)
         }
     }
+    // Real network indicator: connection type from ConnectivityManager
+    // and measured app download throughput from TrafficStats deltas.
+    val context = LocalContext.current
+    var networkLabel by remember { mutableStateOf("Jaringan …") }
+    LaunchedEffect(Unit) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        var lastRx = TrafficStats.getUidRxBytes(Process.myUid())
+        var lastTime = System.currentTimeMillis()
+        while (true) {
+            delay(1000)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            val type = when {
+                caps == null -> "Offline"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Seluler"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "Online"
+            }
+            val rx = TrafficStats.getUidRxBytes(Process.myUid())
+            val now = System.currentTimeMillis()
+            val seconds = ((now - lastTime) / 1000.0).coerceAtLeast(0.001)
+            val bytesPerSecond = if (rx >= 0 && lastRx >= 0 && rx >= lastRx) {
+                ((rx - lastRx) / seconds).toLong()
+            } else 0L
+            lastRx = rx; lastTime = now
+            val speed = when {
+                bytesPerSecond >= 1_000_000 -> String.format(Locale.US, "%.1f MB/s", bytesPerSecond / 1_000_000.0)
+                bytesPerSecond >= 1_000 -> String.format(Locale.US, "%.0f KB/s", bytesPerSecond / 1_000.0)
+                else -> "$bytesPerSecond B/s"
+            }
+            networkLabel = if (type == "Offline") "⬤ Offline" else "⬤ $type · ↓ $speed"
+        }
+    }
     val shape = RoundedCornerShape(24.dp)
     Row(
         modifier = Modifier
@@ -506,6 +543,8 @@ private fun ZenithTopBar(selectedIndex: Int) {
         StatusChip(
             text = currentVersion?.getVersionName() ?: "Belum ada versi"
         )
+        Spacer(modifier = Modifier.width(8.dp))
+        StatusChip(text = networkLabel)
         Spacer(modifier = Modifier.width(8.dp))
         StatusChip(text = "◷ $clock")
     }
