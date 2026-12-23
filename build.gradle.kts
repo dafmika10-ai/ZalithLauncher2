@@ -53,18 +53,37 @@ gradle.buildFinished {
     }
 }
 try {
-    val lm = gradle.services.get(
-        org.gradle.internal.logging.LoggingManagerInternal::class.java
+    val lmClass = Class.forName(
+        "org.gradle.internal.logging.LoggingManagerInternal"
     )
-    lm.addOutputEventListener { event ->
-        val text = when (event) {
-            is org.gradle.internal.logging.events.LogEvent -> event.message
-            is org.gradle.internal.logging.events.StyledTextOutputEvent ->
-                event.spans.joinToString("") { it.text }
-            else -> ""
+    val lm = gradle.services.get(lmClass)
+    val listenerClass = Class.forName(
+        "org.gradle.internal.logging.OutputEventListener"
+    )
+    val listener = java.lang.reflect.Proxy.newProxyInstance(
+        listenerClass.classLoader, arrayOf(listenerClass)
+    ) { _, method, args ->
+        if (method.name == "onOutput" && args != null && args.isNotEmpty()) {
+            val event = args[0]
+            val text = try {
+                val m = event.javaClass.getMethod("getMessage")
+                m.invoke(event)?.toString() ?: ""
+            } catch (e: Exception) {
+                try {
+                    val spans = event.javaClass.getMethod("getSpans")
+                        .invoke(event) as Iterable<*>
+                    spans.joinToString("") { span ->
+                        span?.javaClass?.getMethod("getText")
+                            ?.invoke(span)?.toString() ?: ""
+                    }
+                } catch (e2: Exception) { "" }
+            }
+            if (text.isNotEmpty()) zenithDiagEmit(text)
         }
-        if (text.isNotEmpty()) zenithDiagEmit(text)
+        null
     }
+    lmClass.getMethod("addOutputEventListener", listenerClass)
+        .invoke(lm, listener)
 } catch (e: Exception) {
     println("::error::ZENITH-DIAG listener gagal: ${e.message}")
 }
