@@ -36,7 +36,7 @@ object ZenithPersonalization {
         "com.movtery.zalithlauncher.zenith.UpstreamLauncher"
 
     /** Id widget dashboard Home yang dikenal, urutan bawaan. */
-    val HOME_WIDGET_IDS = listOf("account", "version", "play", "actions")
+    val HOME_WIDGET_IDS = listOf("account", "photo1", "version", "photo2", "play", "actions")
 
     private const val MAX_FONT_BYTES = 20L * 1024 * 1024
     private const val MAX_WALLPAPER_BYTES = 25L * 1024 * 1024
@@ -160,6 +160,36 @@ object ZenithPersonalization {
             temp.delete()
         }
         return dest.name
+    }
+
+    /**
+     * Impor foto widget dashboard (slot 1/2) ke penyimpanan internal
+     * aplikasi saja. Foto pribadi pengguna tidak pernah diupload.
+     */
+    fun importPhoto(context: Context, uri: Uri, slot: Int): String? {
+        val temp = copyToTemp(context, uri, MAX_WALLPAPER_BYTES) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(temp.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            temp.delete(); return null
+        }
+        val ext = when (bounds.outMimeType) {
+            "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg"
+        }
+        listOf("png", "jpg", "webp").forEach {
+            File(dir(context), "photo$slot.$it").delete()
+        }
+        val dest = File(dir(context), "photo$slot.$ext")
+        if (!temp.renameTo(dest)) {
+            temp.copyTo(dest, overwrite = true); temp.delete()
+        }
+        return dest.name
+    }
+
+    fun deletePhoto(context: Context, slot: Int) {
+        listOf("png", "jpg", "webp").forEach {
+            File(dir(context), "photo$slot.$it").delete()
+        }
     }
 
     fun deleteWallpaper(context: Context) {
