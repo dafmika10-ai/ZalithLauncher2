@@ -257,7 +257,7 @@ android {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            // versionName stays clean; signing is disclosed in release notes
             signingConfig = signingConfigs.getByName("debugBuild")
         }
     }
@@ -382,7 +382,7 @@ androidComponents {
                 }
 
                 (output.getFilter(ABI)?.identifier ?: "all").let { abi ->
-                    val baseName = "$launcherName-${if (variant.buildType == "release") launcherVersionName else "Debug-$launcherVersionName"}"
+                    val baseName = "$launcherName-$launcherVersionName" // asset name never carries build-type wording
                     output.outputFileName = if (abi == "all") "$baseName.apk" else "$baseName-$abi.apk"
                 }
             }
