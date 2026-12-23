@@ -28,7 +28,7 @@ fun zenithDiagEmit(raw: String) {
     raw.lines().forEach { line ->
         val t = line.trim()
         if ((t.startsWith("e:") || t.contains("error:") ||
-                t.contains("FAILURE:") || t.contains("What went wrong")) &&
+                t.contains("FAILURE:") || t.contains("What went wrong") || t.contains(".kt:") || t.contains("zenith")) &&
             zenithDiagSeen.add(t)
         ) {
             val safe = t.replace("%", "%25").replace("\r", " ")
