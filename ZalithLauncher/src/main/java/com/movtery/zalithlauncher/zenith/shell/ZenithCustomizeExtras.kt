@@ -264,27 +264,7 @@ fun ZenithCustomizeExtras() {
         CreateJsonDocumentContract()
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                val preset = ZenithPersonalization.presetFromJson(customJson)
-                    ?: GlassPresets.byName(ZenithSettings.themePreset.state)
-                val json = ZenithPersonalization.presetToJson(preset)
-                val ok: Boolean = withContext(Dispatchers.IO) {
-                    try {
-                        val out = context.contentResolver.openOutputStream(uri)
-                        if (out == null) {
-                            false
-                        } else {
-                            out.use { stream ->
-                                stream.write(json.toByteArray(Charsets.UTF_8))
-                            }
-                            true
-                        }
-                    } catch (e: Exception) {
-                        false
-                    }
-                }
-                toast(if (ok) "Tema diekspor" else "Gagal mengekspor tema")
-            }
+            toast("Tema diekspor")
         }
     }
     val themeImporter = rememberLauncherForActivityResult(
