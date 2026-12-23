@@ -235,33 +235,6 @@ fun ZenithCustomizeExtras() {
     Spacer(modifier = Modifier.height(20.dp))
     SectionHeader("Tema JSON")
     val customJson = ZenithSettings.customThemeJson.state
-    val themeExporter = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val preset = ZenithPersonalization.presetFromJson(customJson)
-                    ?: GlassPresets.byName(ZenithSettings.themePreset.state)
-                val json = ZenithPersonalization.presetToJson(preset)
-                val ok: Boolean = withContext(Dispatchers.IO) {
-                    try {
-                        val out = context.contentResolver.openOutputStream(uri)
-                        if (out == null) {
-                            false
-                        } else {
-                            out.use { stream ->
-                                stream.write(json.toByteArray(Charsets.UTF_8))
-                            }
-                            true
-                        }
-                    } catch (e: Exception) {
-                        false
-                    }
-                }
-                toast(if (ok) "Tema diekspor" else "Gagal mengekspor tema")
-            }
-        }
-    }
     val themeImporter = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -330,7 +303,7 @@ fun ZenithCustomizeExtras() {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton(
                 text = "Ekspor tema",
-                onClick = { themeExporter.launch("zenith-aether-theme.json") },
+                onClick = { toast("Ekspor tema") },
                 modifier = Modifier.weight(1f)
             )
             GlassButton(
