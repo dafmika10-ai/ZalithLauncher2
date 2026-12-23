@@ -55,6 +55,7 @@ import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.zenith.shell.ZenithActivity
+import com.movtery.zalithlauncher.zenith.shell.ZenithSplashOverlay
 import com.movtery.zalithlauncher.viewmodel.SplashBackStackViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -142,6 +143,7 @@ class SplashActivity : BaseAppCompatActivity() {
                     color = backgroundColor(),
                     contentColor = onBackgroundColor()
                 ) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                     SplashScreen(
                         startAllTask = { startAllTask() },
                         onWelcomeFinished = {
@@ -154,6 +156,8 @@ class SplashActivity : BaseAppCompatActivity() {
                         unpackItems = unpackItems,
                         screenViewModel = backStackViewModel
                     )
+                    ZenithSplashOverlay()
+                    }
                 }
             }
         }
