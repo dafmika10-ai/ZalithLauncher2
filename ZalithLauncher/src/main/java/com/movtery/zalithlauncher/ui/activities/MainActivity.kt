@@ -60,6 +60,7 @@ import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
+import com.movtery.zalithlauncher.zenith.shell.ZenithEntryButton
 import com.movtery.zalithlauncher.ui.base.ObserveFullScreenSetting
 import com.movtery.zalithlauncher.ui.buildAppendedText
 import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
@@ -366,6 +367,9 @@ class MainActivity : BaseAppCompatActivity() {
                         modifier = Modifier.fillMaxSize(),
                         festivals = festivals
                     )
+
+                    // Entry ZENITH AETHER (UI upstream tetap fallback)
+                    ZenithEntryButton()
 
                     //启动游戏操作流程
                     LaunchGameOperation(
