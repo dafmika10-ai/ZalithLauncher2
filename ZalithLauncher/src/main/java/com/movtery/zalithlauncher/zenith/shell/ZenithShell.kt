@@ -78,7 +78,9 @@ import com.movtery.zalithlauncher.zenith.designsystem.GlassPreset
 import com.movtery.zalithlauncher.zenith.designsystem.GlassPresets
 import com.movtery.zalithlauncher.zenith.designsystem.GlassQuality
 import com.movtery.zalithlauncher.zenith.designsystem.GlassSwitch
+import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassHazeState
 import com.movtery.zalithlauncher.zenith.designsystem.LocalGlassTokens
+import dev.chrisbanes.haze.hazeSource
 import com.movtery.zalithlauncher.zenith.designsystem.glassBlur
 import com.movtery.zalithlauncher.zenith.designsystem.glassSurface
 import java.text.SimpleDateFormat
@@ -580,9 +582,17 @@ private fun DecorativeBackground() {
     )
     val t = if (animated && resumed) phase else 0f
 
+    val hazeState = LocalGlassHazeState.current
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeSource(hazeState)
+                } else {
+                    Modifier
+                }
+            )
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
